@@ -523,7 +523,7 @@
     while (S.picks.length < S.guests) S.picks.push({ treat:'Aromatherapy massage', food:(p.foods || ['Afternoon tea'])[0] });
     S.picks.length = S.guests; syncAdds();
     const quick = [...new Set([minG, 2, 4, 6, 8, 10, 12, 16].filter(n => n >= minG && n <= p.max))].slice(0, 6);
-    const note = S.p === 'break' ? (exclAuto() || exclOn() ? 'Every bedroom is yours, sleep as you like · prices are based on 2 sharing' : `${Math.ceil(S.guests / 2)} bedroom${S.guests > 2 ? 's' : ''} · prices are based on 2 sharing${S.guests % 2 && p.single ? ` · one guest has a room to themselves (+${gbp(p.single)} a night)` : ''}`)
+    const note = S.p === 'break' ? (exclAuto() || exclOn() ? (() => { const G = YE && L.cfg && YE.groupRates ? YE.groupRates(L.cfg) : { on: true, from: 6, pct: 10 }; return 'Every bedroom is yours, sleep as you like · the price is per guest, with no extra for a room to yourself' + (exclAuto() && G.on ? ' · ' + G.pct + '% off for ' + G.from + ' or more' : ''); })() : `${Math.ceil(S.guests / 2)} bedroom${S.guests > 2 ? 's' : ''} · prices are based on 2 sharing${S.guests % 2 && p.single ? ` · one guest has a room to themselves (+${gbp(p.single)} a night)` : ''}`)
       : /^break/.test(S.p) ? `${Math.ceil(S.guests / 2)} king ensuite room${S.guests > 2 ? 's' : ''} · prices are based on 2 sharing`
       : S.p === 'group' ? 'Groups of 7 to 16 guests.</p><p class="gc-alt">6 or fewer? <button type="button" class="linkbtn-site" data-alt="break">Choose a Spa Break instead</button>'
       : S.p === 'house' ? 'Up to 16 guests · the price is for the whole house'
