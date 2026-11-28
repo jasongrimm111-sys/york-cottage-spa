@@ -13,6 +13,8 @@
 //                    /hold then reserves the amount used for 30 minutes, and
 //  GET  /booking     "Manage my booking": one booking, by its private link (ref + month + token from the emails) (user 2026-11-27)
 //  POST /booking-request   a guest asking to move, cancel or change it: becomes a support ticket linked to the booking
+//  POST /beds24-hook?k=…  Beds24 webhook: a booking changed on a booking site; starts the booking-sites job (2026-11-28)
+//  POST /treatments  a booking-site guest choosing their included treatments (2026-11-28)
 //  POST /redeem      after payment, takes it off the voucher (vouchers.json, GitHub version check), keeping what's left.
 // Everything is filed in the private data store, where the booking jobs pick it up.
 // Secrets: GITHUB_TOKEN (fine-grained, york-cottage-spa-data only, Contents: read and write).
@@ -91,12 +93,14 @@ function bookingView(cfg, b, today) {
     arrive: E.arriveAt ? E.arriveAt(cfg, b) : '', arriveMins: E.arriveBefore ? E.arriveBefore(cfg) : 15,
     lead: (b.customer || {}).first || '',
     guestList: (b.guestList || []).map((g, i) => ({ name: (g.name || (i ? '' : `${(b.customer || {}).first || ''} ${(b.customer || {}).last || ''}`)).trim() || `Guest ${i + 1}`,   // full names (2026-11-28): guests with the same first name are told apart
-      food: g.food ? fn(g.food) : '', consult: g.consult === 'done',
+      food: g.food ? fn(g.food) : '', consult: g.consult === 'done', included: g.included || '',
       items: (b.items || []).filter(x => x.guest === i).sort((a, z) => ((a.date || b.date) + a.start).localeCompare((z.date || b.date) + z.start)).map(x => ({ name: E.itemName ? E.itemName(cfg, x) : tn(x.tid), date: x.date || b.date, start: x.start, min: x.min })) })),
     stayLines: E.stayLines ? E.stayLines(cfg, b, (b.guestList || []).map((g, i) => (g.name || (i ? '' : `${(b.customer || {}).first || ''} ${(b.customer || {}).last || ''}`)).trim() || `Guest ${i + 1}`)) : [],
     whenText: E.whenText ? E.whenText(cfg, b) : '', session2: ses ? ses.name : '',
     total: q.total, paid, due: Math.round((q.total - paid) * 100) / 100, balanceDue: q.balanceDue || null,
     policy: (cfg.policies || {})[kind] || '', terms: terms ? { text: terms.text, refund: terms.refund, canMove: terms.canMove, days: terms.days } : null,
+    channel: b.channel ? b.channel.name : '', channelPaid: !!(b.channel && (b.payments || []).some(x => x.by === b.channel.name)),
+    treatmentsPending: !!b.treatmentsPending, includedOptions: b.treatmentsPending ? (E.includedFor(cfg, b.product) || []).map(t => ({ id: t.id, name: t.name, min: t.min })) : [],
     consult, business: { name: (cfg.business || {}).name, phone: (cfg.business || {}).phone, email: (cfg.business || {}).email, address: (cfg.business || {}).address }
   };
 }
@@ -143,6 +147,16 @@ export default {
     const cors = { 'Access-Control-Allow-Origin': allowed.includes(origin) ? origin : allowed[0] || '', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' };
     const out = (o, status = 200) => Response.json(o, { status, headers: cors });
     if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
+    // Beds24 webhook (2026-11-28): Beds24 calls this when a booking is made, changed or cancelled on any site. It only files a
+    // ping, which starts the booking-sites job straight away; the job then reads the booking from Beds24 itself. The address
+    // carries a private key (BEDS24_HOOK_KEY secret), so nobody else can start it. Comes from Beds24's server, not a browser.
+    if (url.pathname === '/beds24-hook') {
+      const k = url.searchParams.get('k') || '';
+      if (!env.BEDS24_HOOK_KEY || k !== env.BEDS24_HOOK_KEY) return new Response('Not allowed', { status: 403 });
+      if (tooMany('hook', 120)) return new Response('Busy', { status: 429 });
+      const ok = await file(env, 'channels/ping/' + Date.now() + '.json', { at: new Date().toISOString() }, 'Beds24 booking ping');
+      return new Response(ok ? 'OK' : 'Could not save', { status: ok ? 200 : 502 });
+    }
     if (!allowed.includes(origin)) return out({ error: 'Not allowed' }, 403);
 
     // the conversation for a ticket (ticket.html)
@@ -172,7 +186,7 @@ export default {
     if (request.method !== 'POST') return out({ error: 'Not allowed' }, 405);
     // per-visitor limits, so a script can't flood the data store or hold every slot (pen test 2026-11-28)
     const ip = request.headers.get('CF-Connecting-IP') || 'x';
-    const LIMIT = { '/hold': 20, '/release': 30, '/redeem': 10, '/contact': 6, '/booking-request': 6, '/reply': 15, '/unsubscribe': 10, '/': 40 };
+    const LIMIT = { '/hold': 20, '/release': 30, '/redeem': 10, '/contact': 6, '/booking-request': 6, '/treatments': 6, '/reply': 15, '/unsubscribe': 10, '/': 40 };
     if (LIMIT[url.pathname] && tooMany(url.pathname + ip, LIMIT[url.pathname])) return out({ error: 'Too many tries. Please wait 10 minutes and try again.' }, 429);
     const text = await request.text();
     if (text.length > 40000) return out({ error: 'Too large' }, 413);
@@ -207,6 +221,20 @@ export default {
     if (url.pathname === '/redeem') {
       const h = clean(body.hold, 12); if (!/^H-[A-Z0-9]{8}$/.test(h)) return out({ error: 'Bad request' }, 400);
       try { return out(await redeem(env, h, body.ref)); } catch (e) { return out({ error: 'Could not update the voucher' }, 502); }
+    }
+    // a guest from a booking site choosing their included treatments (2026-11-28): checked against the private link, then filed
+    // for the booking-sites job, which sets them and fits the times
+    if (url.pathname === '/treatments') {
+      const ref = clean(body.ref, 12).toUpperCase(), m = clean(body.m, 7), k = clean(body.k, 40);
+      try {
+        const b = await findBooking(env, ref, m, k);
+        if (!b) return out({ error: 'We can’t find that booking. Please use the link in your email.' }, 404);
+        if (!b.treatmentsPending) return out({ error: 'Your treatments are already arranged. Use Contact us if you’d like a change.' }, 409);
+        const guests = (Array.isArray(body.guests) ? body.guests : []).slice(0, b.guests || 16).map(g => ({ name: clean(g && g.name, 80), included: clean(g && g.included, 40) }));
+        if (!guests.length) return out({ error: 'Please choose a treatment for each guest.' }, 400);
+        if (!(await file(env, 'channels/choices/' + Date.now() + '-' + b.ref + '.json', { ref: b.ref, k, at: new Date().toISOString(), guests }, 'Treatment choices for ' + b.ref))) return out({ error: 'Could not save' }, 502);
+        return out({ ok: true });
+      } catch (e) { return out({ error: 'We couldn’t save that just now. Please try again.' }, 502); }
     }
     // a guest asking to change their booking: checked against the private link, then filed as a support ticket
     if (url.pathname === '/booking-request') {

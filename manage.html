@@ -24,6 +24,7 @@
   .gpick button{border:1px solid var(--line);border-radius:99px;padding:8px 16px;background:#fff;font:inherit;cursor:pointer}
   .gpick button.on{background:var(--forest);color:#fff;border-color:var(--forest)}
   .lockline{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-top:12px}
+.mb-choose .mb-cg{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-items:end;margin-top:10px}.mb-choose .mb-cg .mb-lbl{grid-column:1/-1;margin:0}@media (max-width:560px){.mb-choose .mb-cg{grid-template-columns:1fr}}
 .mb-change{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;background:#fbf8f3;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .mb-change span{font-weight:600}
 .mb-lbl{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
@@ -84,7 +85,9 @@
   try { const r = await fetch(`${ep}/booking?ref=${encodeURIComponent(ref)}&m=${m}&k=${k}`); const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Not found'); B = j.booking; }
   catch (e) { el.innerHTML = `<h1>We can’t open this booking</h1><p class="bk-sub">${esc(e.message)}</p>`; return; }
   const live = B.status !== 'cancelled', past = B.end < new Date().toISOString().slice(0, 10);
-  let mode = null, sent = null;
+  let mode = null, sent = null, chosen = null;
+  // whole-house guests from a booking site: "Add treatments to your stay" opens the contact form ready to ask (2026-11-28)
+  if (location.hash === '#treatments' && !(B.treatmentsPending && (B.includedOptions || []).length) && live) mode = 'add';
 
   // an .ics file so the visit goes in their calendar
   const ics = () => {
@@ -121,6 +124,14 @@
       <label class="mb-lbl" for="msg">Your message</label>
       <textarea id="msg" rows="4" placeholder="${PH[mode]}"></textarea>
       <div class="mb-send"><button class="btn btn-solid" id="send">${mode === 'cancel' ? 'Ask to cancel' : 'Send'} <span class="arrow">→</span></button><button type="button" class="mb-back" id="never">Never mind</button></div><p class="cal-note" id="err"></p>`}</div>`;
+    // bookings from Booking.com and other sites: each guest chooses their included treatment; the times are fitted for them (2026-11-28)
+    const opts = B.includedOptions || [], pick = live && !past && B.treatmentsPending && opts.length;
+    const choose = !pick ? '' : chosen ? `<div class="mb-sec" id="treatments"><h2>Your treatments</h2><div class="mb-ok">Thank you. We’re fitting your treatment times now, and you’ll get an email with them shortly.</div></div>`
+      : `<div class="mb-sec mb-choose" id="treatments"><h2>Choose your treatments</h2><p class="cal-note">Your stay includes a 20-minute treatment for each guest. Choose one for everyone and we’ll fit the times around your stay.</p>
+        ${B.guestList.map((g, i) => `<div class="mb-cg"><label class="mb-lbl" for="tn${i}">Guest ${i + 1}</label><input id="tn${i}" class="mb-sel" placeholder="Their name" value="${esc(/^Guest \d+$/.test(g.name) ? '' : g.name)}">
+          <select id="tc${i}" class="mb-sel">${opts.map(o => `<option value="${esc(o.id)}" ${g.included === o.id ? 'selected' : ''}>${esc(o.name)}${o.min ? ` (${o.min} min)` : ''}</option>`).join('')}</select></div>`).join('')}
+        <div class="mb-send"><button class="btn btn-solid" id="tGo">Save my treatments <span class="arrow">→</span></button></div><p class="cal-note" id="tErr"></p>
+        <p class="cal-note">Want extra treatments too? Use Contact us below and tell us what you’d like.</p></div>`;
     // your booking / your stay / treatment times, as panels
     const bookRows = [{ l: 'Booking', v: B.product }, { l: B.nights ? 'Dates' : 'Date', v: B.whenText || when.replace(/<[^>]+>/g, '') },
       B.session && { l: 'Please arrive', v: B.session.arrive }, !B.session && !B.stay && B.arrive && { l: 'Please arrive', v: `By ${B.arrive} (${B.arriveMins} minutes before your first treatment)` },
@@ -132,8 +143,14 @@
     el.innerHTML = `<div class="eyebrow">Booking ${esc(B.ref)}<span class="mb-st ${live ? '' : 'cancelled'}">${live ? (past ? 'Visited' : 'Confirmed') : 'Cancelled'}</span></div>
       <h1>${esc(B.product)}</h1><p class="mb-when">${B.whenText ? esc(B.whenText) : when}</p>${(B.stayLines || []).length ? "" : times}
       ${live && !past ? `<div class="mb-acts"><button type="button" id="cal">Add to my calendar</button><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(B.business.address || 'York Cottage Spa Bozeat')}" target="_blank" rel="noopener">Directions</a></div>` : ''}
-      ${panel('Your booking', bookRows)}${panel('Your stay', stayRows)}${panel(B.guests > 1 ? 'Each guest’s treatments' : 'Your treatments', tRows)}${consult}${money}${req}`;
+      ${choose}${panel('Your booking', bookRows)}${panel('Your stay', stayRows)}${panel(B.guests > 1 ? 'Each guest’s treatments' : 'Your treatments', tRows)}${consult}${B.channel && B.channelPaid ? '' : money}${req}`;
     const c = document.getElementById('cal'); if (c) c.onclick = ics;
+    const tg = document.getElementById('tGo'); if (tg) tg.onclick = async () => {
+      const guests = B.guestList.map((g, i) => ({ name: document.getElementById('tn' + i).value.trim(), included: document.getElementById('tc' + i).value })), err = document.getElementById('tErr');
+      tg.disabled = true; tg.textContent = 'Saving…';
+      try { const r = await fetch(ep + '/treatments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref, m, k, guests }) }); const j = await r.json(); if (!j.ok) throw new Error(j.error || 'Could not save'); chosen = true; draw(); }
+      catch (e) { tg.disabled = false; tg.textContent = 'Save my treatments'; err.textContent = e.message; } };
+    if (location.hash === '#treatments') { const t = document.getElementById('treatments') || document.querySelector('.mb-req'); if (t) setTimeout(() => t.scrollIntoView({ block: 'start' }), 50); }
     const ct = document.getElementById('contact'); if (ct) ct.onclick = () => { mode = 'other'; draw(); document.getElementById('msg')?.focus(); };
     const kd = document.getElementById('kind'); if (kd) kd.onchange = () => { const m0 = document.getElementById('msg').value; mode = kd.value; draw(); document.getElementById('msg').value = m0; };
     const nv = document.getElementById('never'); if (nv) nv.onclick = () => { mode = null; draw(); };
