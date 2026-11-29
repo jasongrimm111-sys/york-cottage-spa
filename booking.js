@@ -95,7 +95,7 @@
       treat: YE.includedFor(c, k).length > 0, food: !!q.food, rule: q.kind === 'stay' ? 'stay' : q.kind === 'house' ? 'range' : undefined, nights: q.nights, bfast: !!q.breakfast, only: q.kind === 'treat', minN: q.minN, maxN: q.maxN, blurb: q.blurb || '', custom: true };
     for (const [k, p] of Object.entries(P)) {
       const q = c.products[k]; if (!q) { p.off = true; continue; }
-      if (q.price != null) p.price = q.price; if (q.priceN) p.priceN = { ...p.priceN, ...q.priceN }; if (q.night != null) p.night = q.night;
+      if (q.price != null) p.price = q.price; if (q.priceN) p.priceN = { ...p.priceN, ...q.priceN }; if (q.night != null) p.night = q.night; if (q.kind === 'house') p.nightOther = q.nightOther;
       if (q.min) p.min = q.min; if (q.max) p.max = q.max; if (q.blurb) p.blurb = q.blurb; if (q.minN) p.minN = q.minN; if (q.maxN) p.maxN = q.maxN;
       if (q.nights) p.nights = q.nights;
       p.from = q.kind === 'house' ? `from £${q.night.toLocaleString('en-GB')} per night` : q.priceN ? `from £${q.priceN[1] ?? Object.values(q.priceN)[0]} per person` : q.kind === 'treat' ? p.from : `${q.kind === 'private' ? 'from ' : ''}£${q.price} per person`;
@@ -276,7 +276,8 @@
     const p = P[S.p]; if (!p || p.kind === 'ask') return null;
     const nights = p.rule ? S.nights : 0, tc = treatCost();
     const bl = YE && L.cfg && YE.baseLines && S.p !== 'house' && !p.only ? YE.baseLines(L.cfg, engineBooking()) : null;
-    const base = S.p === 'house' ? p.night * nights : bl ? bl.reduce((a, l) => a + l.amount, 0) : p.priceN ? p.priceN[nights] * S.guests : p.price * S.guests;
+    const hl = S.p === 'house' && YE && L.cfg && YE.houseLines && S.date ? YE.houseLines(L.cfg, engineBooking()) : null;
+    const base = hl ? hl.reduce((a, l) => a + l.amount, 0) : S.p === 'house' ? p.night * nights : bl ? bl.reduce((a, l) => a + l.amount, 0) : p.priceN ? p.priceN[nights] * S.guests : p.price * S.guests;
     const bf = S.bfast && p.bfast ? BFAST * S.guests * nights : 0;
     // only one discount per booking: the code or the head spa offer, whichever saves more (user 2026-11-27)
     // the group discount (6+) joins them: whichever single discount saves most (user 2026-11-28)
@@ -849,7 +850,8 @@
     if (!p){ side.innerHTML = `<div class="side-top"><div class="eyebrow">Your booking</div><button class="side-x" aria-label="Close booking">&times;</button></div><h3>Nothing chosen yet</h3><p class="sum-empty">Pick a spa day, a stay or a treatment to see your total here.</p><p class="foot-note">Questions? Call 01933 580 100 or message us on WhatsApp.</p>`; return; }
     const tc = treatCost(), g = S.gOK;
     const cg = S.guests, u1 = pr && pr.lines && pr.lines[0] ? pr.lines[0].amount / cg : null, ln = k => pr && pr.lines && pr.lines.find(l => l.k === k);
-    const unit = S.p === 'house' ? `${gbp(p.night)} × ${S.nights} nights` : u1 != null ? `${gbp(u1)} × ${cg}` : p.priceN ? `${gbp(p.priceN[S.nights])} × ${S.guests}` : `${gbp(p.price)} × ${S.guests}`;
+    const hl = S.p === 'house' && YE && L.cfg && YE.houseLines && S.date ? YE.houseLines(L.cfg, engineBooking()) : null;
+    const unit = S.p === 'house' ? (hl && hl.length > 1 ? hl.map(l => l.label.replace(/^.* · /, '')).join(' + ') : `${gbp(hl ? hl[0].amount / S.nights : p.night)} × ${S.nights} nights`) : u1 != null ? `${gbp(u1)} × ${cg}` : p.priceN ? `${gbp(p.priceN[S.nights])} × ${S.guests}` : `${gbp(p.price)} × ${S.guests}`;
     const rows = [['Booking', p.name],
       S.date && [endDate() ? 'Dates' : 'Date', p.rule ? `${nice(S.date)}${endDate() ? ' → ' + nice(endDate()) : ''}` : nice(S.date)],
       S.session && ['Session', sesLabel()],
