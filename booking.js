@@ -194,7 +194,7 @@
   const POLICY = {
     spa:  'Spa days are paid in full and are non-refundable. You can move your visit (subject to availability) by emailing us at least 30 days before.',
     stay: 'Spa breaks can be refunded if you cancel at least 30 days before arrival. With less notice the full cost is charged, and there are no refunds for leaving early.',
-    house:'50% is paid now and the balance 6 weeks before arrival (bookings within 6 weeks are paid in full). Cancel 6+ months ahead and you can move your dates; 6+ weeks ahead, the deposit is kept; under 6 weeks, the full cost is kept. A £500 damage deposit is pre-authorised on your card and released within 48 hours of departure.',
+    house:'50% is paid now and the balance 6 weeks before arrival (bookings within 6 weeks are paid in full). Cancel 6+ months ahead and you can move your dates; 6+ weeks ahead, the deposit is kept; under 6 weeks, the full cost is kept. A £500 damage hold is placed on a card shortly before arrival (we email you a secure link to add it) and released within 48 hours of departure.',
     ask:  'This is a request, not a booking. We’ll check availability and send you a price to confirm.'
   };
 
@@ -694,8 +694,8 @@
       <div class="notice">${POLICY.ask}</div>`;
     return `<h2>Review &amp; <em>pay</em></h2><p class="bk-sub">Please check your booking in the summary before paying.</p><div class="pay-grid pay-two">
       <div class="pay-col">${codeBox(pr)}
-      ${pr.bal ? `<div class="notice"><b>Paying ${gbp(pr.now)} today</b> (50% deposit). The balance of ${gbp(pr.bal)} is due by ${nice(pr.balDue, { year:'numeric' })}. A £500 damage deposit will be pre-authorised before arrival.</div>`
-        : S.p === 'house' ? `<div class="notice"><b>Paying in full today</b> because your stay is within 6 weeks. A £500 damage deposit will be pre-authorised before arrival.</div>` : ''}
+      ${pr.bal ? `<div class="notice"><b>Paying ${gbp(pr.now)} today</b> (50% deposit). The balance of ${gbp(pr.bal)} is due by ${nice(pr.balDue, { year:'numeric' })}. We’ll email you a secure link before your stay to add a card for the £500 damage hold.</div>`
+        : S.p === 'house' ? `<div class="notice"><b>Paying in full today</b> because your stay is within 6 weeks. We’ll email you a secure link before your stay to add a card for the £500 damage hold.</div>` : ''}
       </div>
       ${!pr.now ? `<div class="notice vc-covers"><b>Nothing to pay today.</b> Your gift voucher covers ${pr.bal ? 'today’s deposit' : 'the full price'}${pr.voucherLeft > 0 ? `, and ${gbp(pr.voucherLeft)} stays on it for next time` : ''}.${pr.bal ? ` The balance of ${gbp(pr.bal)} is due by ${nice(pr.balDue, { year:'numeric' })}.` : ''}</div>` : `<div class="stripe">
         <div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
