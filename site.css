@@ -1731,3 +1731,36 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 .gv-when{margin:12px 0 0;font-size:14px;color:var(--muted)}.gv-when b{color:var(--ink)}
 .gv-cal.bad{border-color:#a34a35}
 .page-hero.ph-gift-vouchers{padding:0}
+@media (max-width:900px){.gv-grid{grid-template-columns:minmax(0,1fr)}.ph-gift-vouchers .wrap{padding-top:172px}}   /* phones: one column (the desktop two-column rule above came later) */
+/* gift voucher page without the photo header (user 2026-11-30): room for the fixed menu, and a smaller voucher preview */
+.gv-sec.gv-page{padding-top:160px}
+.gv-stick{max-width:400px;margin-left:auto}
+.gv-card{padding:24px 26px 20px;border-radius:18px}
+.gv-val{font-size:clamp(38px,3.6vw,48px)}.gv-top i{font-size:19px}.gv-who{font-size:18px}.gv-msg{font-size:16px}.gv-foot span{font-size:14px}.gv-code{font-size:15px!important}.gv-lotus{width:230px}
+@media (max-width:900px){.gv-sec.gv-page{padding-top:172px}.gv-stick{margin:0 auto}}
+/* what it could cover, as compact price tags (user 2026-11-30) */
+.gv-idbox{margin-top:18px;padding-top:14px}
+.gv-covers{font-size:19px;margin:4px 0 10px}
+.gv-tags{display:flex;flex-wrap:wrap;gap:6px}
+.gv-tag{display:inline-flex;align-items:center;gap:6px;border:1px dashed var(--stone);border-radius:999px;padding:5px 11px;font-size:13px;color:var(--muted);background:transparent;transition:background .25s,color .25s,border-color .25s}
+.gv-tag b{font-weight:600;color:inherit}
+.gv-tag i{font-style:normal;font-size:11px;font-weight:700}
+.gv-tag.ok{border:1px solid transparent;background:var(--sand);color:var(--ink)}
+.gv-tag.ok i{color:var(--forest)}
+/* key gifting days marked on the calendar (user 2026-11-30) */
+.gv-day{position:relative}
+.gv-day.key::after{content:"";position:absolute;left:50%;bottom:4px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--clay)}
+.gv-day.key.sel::after{background:var(--cream)}
+.gv-keys{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:var(--muted)}
+.gv-keys > span{margin-right:2px}
+.gv-key{border:0;background:var(--paper);border-radius:999px;padding:5px 11px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+.gv-key em{font-style:normal;color:var(--clay);font-weight:600;margin-left:2px}
+.gv-key:hover{background:var(--sand)}.gv-key.sel{background:var(--forest);color:var(--cream)}.gv-key.sel em{color:var(--sand)}
+.gv-intro{margin-bottom:22px}
+@media (min-width:561px){
+  .gv-month{max-width:none;display:grid;grid-template-columns:minmax(0,290px) minmax(0,1fr);column-gap:22px;align-items:start}
+  .gv-mh,.gv-wd,.gv-days{grid-column:1}
+  .gv-keys{grid-column:2;grid-row:1 / span 3;flex-direction:column;align-items:stretch;margin-top:0;border-left:1px solid var(--line);padding-left:18px;min-height:100%}
+  .gv-keys > span{margin:4px 0 4px}
+  .gv-key{text-align:left;display:flex;justify-content:space-between;gap:10px}
+}

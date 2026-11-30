@@ -18,7 +18,7 @@
 
   const DESIGNS = [['sage', 'Calm'], ['clay', 'Warm'], ['linen', 'Classic'], ['winter', 'Festive']];
   const OCC = [['birthday', 'Birthday', 'Happy birthday! Treat yourself to some time to relax.'], ['christmas', 'Christmas', 'Merry Christmas! Something to look forward to in the new year.'],
-    ['thanks', 'Thank you', 'A little thank you, for everything.'], ['anniversary', 'Anniversary', 'Happy anniversary. Here’s to some time together.'], ['mum', 'For Mum', 'For the best mum. You deserve a day just for you.'], ['because', 'Just because', 'Just because. Enjoy some time for you.']];
+    ['valentine', 'Valentine’s', 'Happy Valentine’s Day. Some time together, just for us.'], ['thanks', 'Thank you', 'A little thank you, for everything.'], ['anniversary', 'Anniversary', 'Happy anniversary. Here’s to some time together.'], ['mum', 'For Mum', 'For the best mum. You deserve a day just for you.'], ['because', 'Just because', 'Just because. Enjoy some time for you.']];
   const S = { amt: 100, custom: '', design: 'sage', occ: '', to: '', from: '', msg: '', send: 'them', when: 'now', sendOn: '', toEmail: '', email: '', pm: 'card', paid: null, designPicked: false };
   const value = () => S.custom !== '' ? Math.round((+S.custom || 0) * 100) / 100 : S.amt;
 
@@ -42,9 +42,10 @@
 
   function ideasHtml() {
     const v = value(), L = ideas();
-    return `<p class="gv-covers">${covers(v)}</p><ul class="gv-ideas">${L.map(i => { const ok = i.cost <= v;
-      return `<li class="${ok ? 'ok' : ''}"><span class="gv-tick" aria-hidden="true">${ok ? '✓' : ''}</span><span class="gv-i"><b>${esc(i.name)}</b><small>${esc(i.sub)}</small></span><span class="gv-c">${gbp(i.cost)}${ok ? '' : `<small>${gbp(i.cost - v)} more</small>`}</span></li>`; }).join('')}</ul>
-      <p class="gv-fine">Typical prices today. The voucher is money to spend, so it can go on anything, over more than one visit.</p>`;
+    // compact (user 2026-11-30: the full list pushed step 2 too far down): one line on what it covers, then small price tags,
+    // ticked when the amount covers them; hover a tag for the details
+    return `<p class="gv-covers">${covers(v)}</p><div class="gv-tags">${L.map(i => { const ok = i.cost <= v;
+      return `<span class="gv-tag${ok ? ' ok' : ''}" title="${esc(i.sub)}">${ok ? '<i aria-hidden="true">✓</i>' : ''}${esc(i.name)} <b>${gbp(i.cost)}</b></span>`; }).join('')}</div>`;
   }
 
   const field = (id, label, opts = {}) => `<label class="gv-f${opts.wide ? ' wide' : ''}" data-fd="${id}"><span>${label}${opts.opt ? ' <em>optional</em>' : ''}</span>${opts.area
@@ -57,22 +58,29 @@
     i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
     return iso(new Date(y, mo - 1, da, 12)); };
   const thirdSunJune = y => { const d = new Date(y, 5, 1, 12); d.setDate(1 + (7 - d.getDay()) % 7 + 14); return iso(d); };
+  // key gifting days (UK), so the calendar can mark them (user 2026-11-30: "make it better so i dont just see a long list")
+  const KEY = [['New Year’s Day', y => `${y}-01-01`], ['Valentine’s Day', y => `${y}-02-14`], ['Mother’s Day', y => addD(easter(y), -21)], ['Easter Sunday', easter],
+    ['Father’s Day', thirdSunJune], ['Christmas Eve', y => `${y}-12-24`], ['Christmas Day', y => `${y}-12-25`], ['Boxing Day', y => `${y}-12-26`], ['New Year’s Eve', y => `${y}-12-31`]];
+  const keyDates = maxDate => { const y = +today.slice(0, 4), out = {}; for (const yr of [y, y + 1]) for (const [n, f] of KEY) { const d = f(yr); if (d > today && d <= maxDate) out[d] = n; } return out; };
+  // just three suggestions: tomorrow, the occasion's own day (Christmas, Mother's Day) and the next key day
   function quickDays(maxDate) {
-    const y = +today.slice(0, 4), list = [['Tomorrow', addD(today, 1)]];
-    const days = [[`Christmas Eve`, y => `${y}-12-24`], ['Christmas Day', y => `${y}-12-25`], ['Valentine’s Day', y => `${y}-02-14`], ['Mother’s Day', y => addD(easter(y), -21)], ['Father’s Day', thirdSunJune]];
-    for (const [n, f] of days) { const d = [y, y + 1].map(f).find(x => x > today && x <= maxDate); if (d) list.push([n, d]); }
-    const first = S.occ === 'christmas' ? 'Christmas Day' : S.occ === 'mum' ? 'Mother’s Day' : '';
-    return list.sort((a, b) => (b[0] === first) - (a[0] === first) || (a[0] === 'Tomorrow' ? -1 : b[0] === 'Tomorrow' ? 1 : a[1].localeCompare(b[1]))).slice(0, 5);
+    const K = keyDates(maxDate), ds = Object.keys(K).sort(), list = [['Tomorrow', addD(today, 1)]];
+    const own = { christmas: 'Christmas Day', mum: 'Mother’s Day', valentine: 'Valentine’s Day' }[S.occ], ownD = own && ds.find(d => K[d] === own);
+    if (ownD) list.push([own, ownD]);
+    const nx = ds.find(d => !list.some(x => x[1] === d)); if (nx) list.push([K[nx], nx]);
+    return list.slice(0, 3);
   }
   function calHtml(maxDate) {
-    const m = S.calM || (S.sendOn || addD(today, 1)).slice(0, 7), [yy, mm] = m.split('-').map(Number), first = new Date(yy, mm - 1, 1, 12), lead = (first.getDay() + 6) % 7, n = new Date(yy, mm, 0).getDate();
+    const K = keyDates(maxDate), m = S.calM || (S.sendOn || addD(today, 1)).slice(0, 7), [yy, mm] = m.split('-').map(Number), first = new Date(yy, mm - 1, 1, 12), lead = (first.getDay() + 6) % 7, n = new Date(yy, mm, 0).getDate();
     const prev = iso(new Date(yy, mm - 2, 1, 12)).slice(0, 7), next = iso(new Date(yy, mm, 1, 12)).slice(0, 7), short = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
     const cells = Array.from({ length: lead }, () => '<span></span>').concat(Array.from({ length: n }, (_, i) => { const d = `${m}-${String(i + 1).padStart(2, '0')}`, off = d <= today || d > maxDate;
-      return `<button type="button" class="gv-day${d === S.sendOn ? ' sel' : ''}${d === today ? ' now' : ''}" data-day="${d}" ${off ? 'disabled' : ''} aria-label="${nice(d)}">${i + 1}</button>`; }));
+      return `<button type="button" class="gv-day${d === S.sendOn ? ' sel' : ''}${d === today ? ' now' : ''}${K[d] ? ' key' : ''}" data-day="${d}" ${off ? 'disabled' : ''} title="${K[d] ? esc(K[d]) : ''}" aria-label="${nice(d)}${K[d] ? ', ' + esc(K[d]) : ''}">${i + 1}</button>`; }));
+    const inMonth = Object.keys(K).filter(d => d.startsWith(m)).sort(), monthName = first.toLocaleDateString('en-GB', { month: 'long' });
     return `<div class="gv-f gv-cal" data-fd="sendOn"><div class="gv-quick">${quickDays(maxDate).map(([t, d]) => `<button type="button" class="gv-q${d === S.sendOn ? ' sel' : ''}" data-qd="${d}"><b>${t}</b><small>${short(d)}</small></button>`).join('')}</div>
       <div class="gv-month"><div class="gv-mh"><button type="button" data-calm="${prev}" ${prev < today.slice(0, 7) ? 'disabled' : ''} aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b><button type="button" data-calm="${next}" ${next > maxDate.slice(0, 7) ? 'disabled' : ''} aria-label="Next month">›</button></div>
-        <div class="gv-wd">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(x => `<span>${x}</span>`).join('')}</div><div class="gv-days">${cells.join('')}</div></div>
-      <p class="gv-when">${S.sendOn ? `It arrives on <b>${nice(S.sendOn)}</b>, in the morning. You get your receipt today.` : 'Choose the day it should arrive.'}</p><small class="gv-err">Please choose a date</small></div>`;
+        <div class="gv-wd">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(x => `<span>${x}</span>`).join('')}</div><div class="gv-days">${cells.join('')}</div>
+        <div class="gv-keys">${inMonth.length ? `<span>In ${monthName}:</span>${inMonth.map(d => `<button type="button" class="gv-key${d === S.sendOn ? ' sel' : ''}" data-qd="${d}">${esc(K[d])} <em>${+d.slice(8)}</em></button>`).join('')}` : `<span>Pick any day, or use ‹ › to see other months. Key dates are marked with a dot.</span>`}</div></div>
+      <p class="gv-when">${S.sendOn ? `It arrives on <b>${nice(S.sendOn)}</b>${K[S.sendOn] ? ' (' + esc(K[S.sendOn]) + ')' : ''}, in the morning. You get your receipt today.` : 'Choose the day it should arrive.'}</p><small class="gv-err">Please choose a date</small></div>`;
   }
 
   function draw() {
