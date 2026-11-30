@@ -312,7 +312,7 @@
   function save(){
     try {
       if (!S.p || S.ref){ sessionStorage.removeItem(SKEY); return; }
-      const o = { ...S, paying:false }; DATES.forEach(k => o[k] = S[k] ? +S[k] : null);
+      const o = { ...S, paying:false, submitted:false }; DATES.forEach(k => o[k] = S[k] ? +S[k] : null);
       sessionStorage.setItem(SKEY, JSON.stringify(o));
     } catch (e) {}
   }
@@ -785,10 +785,11 @@
   }
   async function livePayNow(){
     const ep = L.cfg.consult.endpoint.replace(/\/$/, ''), pr = price(), amt = payNow(pr);
-    const fail = t => { S.paying = false; navView(); const m = $('.bk-msg', nav); if (m) m.textContent = t; };
+    const fail = t => { S.paying = false; S.submitted = false; navView(); const m = $('.bk-msg', nav); if (m) m.textContent = t; };
     S.paying = true; navView();
     try {
-      if (amt > 0) { if (!LP.elements) return fail('The payment form is still loading. Please try again in a moment.'); const { error } = await LP.elements.submit(); if (error) return fail(error.message || 'Please check your payment details'); }
+      if (amt > 0 && !S.submitted) { if (!LP.elements) return fail('The payment form is still loading. Please try again in a moment.'); const { error } = await LP.elements.submit(); if (error) return fail(error.message || 'Please check your payment details'); }
+      S.submitted = false;
       const sp = splitting(pr);
       const r = await fetch(ep + '/pay-start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hold: S.hold,
         customer: { first: S.d.first, last: S.d.last, email: S.d.email, phone: [S.d.dial, S.d.phone].filter(Boolean).join(' ') }, names: Array.from({ length: S.guests }, (_, i) => (S.names || [])[i] || ''),
@@ -1098,6 +1099,10 @@
     if (S.step < LAST){ S.step++; if (S.step === ROOMS && !needRooms()) { autoRooms(stayRooms()); S.step++; } draw(); return; }
     if (S.step === LAST && splitting(price())) { const bad = []; for (let i = 1; i < S.guests; i++) { const e = (S.split.emails[i] || '').trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) bad.push(i); }
       if (bad.length) { bad.forEach(i => { const f = $(`[data-fd="sp${i}"]`, body); if (f) f.classList.add('bad'); }); msg.textContent = 'Please add an email for each guest, so we can send their link'; const f0 = $('#bk_sp' + bad[0], body); if (f0) f0.focus(); return; } }
+    // Apple Pay and Google Pay only open straight from the tap, so Stripe's form is submitted before anything else happens
+    if (livePay() && P[S.p].kind !== 'ask' && !S.holdOK && !S.submitted) { const pr0 = price(); if (pr0 && payNow(pr0) > 0) { if (!LP.elements) { msg.textContent = 'The payment form is still loading. Please try again in a moment.'; return; }
+      const sub = LP.elements.submit(); S.paying = true; navView();
+      sub.then(({ error }) => { S.paying = false; if (error) { navView(); const m = $('.bk-msg', nav); if (m) m.textContent = error.message || 'Please check your payment details'; return; } S.submitted = true; next(); }); return; } }
     if (P[S.p].kind !== 'ask' && !S.holdOK) { holdThenPay(); return; }
     S.holdOK = false;
     if (livePay() && P[S.p].kind !== 'ask') { livePayNow(); return; }
@@ -1134,6 +1139,7 @@
       S.paying = false;
       if (r.ok && j.ok) { S.hold = j.hold; S.holdPub = j.pub || null; S.holdOK = true; next(); return; }
       if (j.voucher) { S.voucher = j.voucher.balance > 0 ? { ...S.voucher, balance: j.voucher.balance } : null; S.promoMsg = j.why; draw(); return; }
+      S.submitted = false;
       if (j.gone) { await loadLive(); resetAfter(); S.step = DATE; S.goneMsg = (j.why || 'Someone has just booked that time') + '. Please choose again; nothing has been charged.'; draw(); return; }
       navView(); $('.bk-msg', nav).textContent = j.error || j.why || 'We couldn’t check availability just now. Please try again.';
     } catch (e) { S.paying = false; navView(); $('.bk-msg', nav).textContent = 'We couldn’t check availability just now. Please try again.'; }
