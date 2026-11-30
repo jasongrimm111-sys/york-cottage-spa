@@ -36,7 +36,7 @@
       <img class="gv-lotus" src="img/lotus.svg" alt="">
       <div class="gv-top"><div><small>York Cottage Spa</small><i>Gift voucher</i></div><b class="gv-val">${v > 0 ? gbp(v) : '£—'}</b></div>
       <div class="gv-who">${S.to.trim() ? `For <b>${esc(S.to.trim())}</b>` : '<span class="gv-ph">For someone special</span>'}${S.from.trim() ? ` <span class="gv-dot">·</span> From <b>${esc(S.from.trim())}</b>` : ''}</div>
-      <p class="gv-msg">${m ? '“' + esc(m) + '”' : '<span class="gv-ph">Your message appears here</span>'}</p>
+      <p class="gv-msg">${m ? esc(m) : '<span class="gv-ph">Your message appears here</span>'}</p>
       <div class="gv-foot"><div><small>Code</small><span class="gv-code">${S.paid ? esc(S.paid.code) : 'YCV-••••••'}</span></div><div class="r"><small>Valid until</small><span>${new Date(addMonths(S.paid ? S.paid.sold : today, rules().months) + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span></div></div></div>`;
   }
 
@@ -50,6 +50,30 @@
   const field = (id, label, opts = {}) => `<label class="gv-f${opts.wide ? ' wide' : ''}" data-fd="${id}"><span>${label}${opts.opt ? ' <em>optional</em>' : ''}</span>${opts.area
     ? `<textarea id="g_${id}" rows="3" maxlength="200" placeholder="${esc(opts.ph || '')}">${esc(S[id])}</textarea><small class="gv-count">${S[id].length}/200</small>`
     : `<input id="g_${id}" type="${opts.type || 'text'}" value="${esc(S[id])}" placeholder="${esc(opts.ph || '')}" ${opts.attrs || ''}>`}<small class="gv-err">${opts.err || 'Please fill this in'}</small></label>`;
+
+  // ---- the "send it on" date picker (user 2026-11-30): quick picks for the big gifting days, then a month calendar ----
+  const addD = (d, n) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() + n); return iso(x); };
+  const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1;
+    return iso(new Date(y, mo - 1, da, 12)); };
+  const thirdSunJune = y => { const d = new Date(y, 5, 1, 12); d.setDate(1 + (7 - d.getDay()) % 7 + 14); return iso(d); };
+  function quickDays(maxDate) {
+    const y = +today.slice(0, 4), list = [['Tomorrow', addD(today, 1)]];
+    const days = [[`Christmas Eve`, y => `${y}-12-24`], ['Christmas Day', y => `${y}-12-25`], ['Valentine’s Day', y => `${y}-02-14`], ['Mother’s Day', y => addD(easter(y), -21)], ['Father’s Day', thirdSunJune]];
+    for (const [n, f] of days) { const d = [y, y + 1].map(f).find(x => x > today && x <= maxDate); if (d) list.push([n, d]); }
+    const first = S.occ === 'christmas' ? 'Christmas Day' : S.occ === 'mum' ? 'Mother’s Day' : '';
+    return list.sort((a, b) => (b[0] === first) - (a[0] === first) || (a[0] === 'Tomorrow' ? -1 : b[0] === 'Tomorrow' ? 1 : a[1].localeCompare(b[1]))).slice(0, 5);
+  }
+  function calHtml(maxDate) {
+    const m = S.calM || (S.sendOn || addD(today, 1)).slice(0, 7), [yy, mm] = m.split('-').map(Number), first = new Date(yy, mm - 1, 1, 12), lead = (first.getDay() + 6) % 7, n = new Date(yy, mm, 0).getDate();
+    const prev = iso(new Date(yy, mm - 2, 1, 12)).slice(0, 7), next = iso(new Date(yy, mm, 1, 12)).slice(0, 7), short = d => new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+    const cells = Array.from({ length: lead }, () => '<span></span>').concat(Array.from({ length: n }, (_, i) => { const d = `${m}-${String(i + 1).padStart(2, '0')}`, off = d <= today || d > maxDate;
+      return `<button type="button" class="gv-day${d === S.sendOn ? ' sel' : ''}${d === today ? ' now' : ''}" data-day="${d}" ${off ? 'disabled' : ''} aria-label="${nice(d)}">${i + 1}</button>`; }));
+    return `<div class="gv-f gv-cal" data-fd="sendOn"><div class="gv-quick">${quickDays(maxDate).map(([t, d]) => `<button type="button" class="gv-q${d === S.sendOn ? ' sel' : ''}" data-qd="${d}"><b>${t}</b><small>${short(d)}</small></button>`).join('')}</div>
+      <div class="gv-month"><div class="gv-mh"><button type="button" data-calm="${prev}" ${prev < today.slice(0, 7) ? 'disabled' : ''} aria-label="Previous month">‹</button><b>${first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}</b><button type="button" data-calm="${next}" ${next > maxDate.slice(0, 7) ? 'disabled' : ''} aria-label="Next month">›</button></div>
+        <div class="gv-wd">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(x => `<span>${x}</span>`).join('')}</div><div class="gv-days">${cells.join('')}</div></div>
+      <p class="gv-when">${S.sendOn ? `It arrives on <b>${nice(S.sendOn)}</b>, in the morning. You get your receipt today.` : 'Choose the day it should arrive.'}</p><small class="gv-err">Please choose a date</small></div>`;
+  }
 
   function draw() {
     const R = rules(), v = value(), maxDate = addMonths(today, R.months);
@@ -70,7 +94,7 @@
           <div class="gv-send">${[['them', 'Email it to them', 'We send it to them, now or on the day you choose'], ['me', 'Email it to me', 'To forward, or print and put in a card']].map(([k, t, sub]) => `<button type="button" class="gv-opt ${S.send === k ? 'sel' : ''}" data-send="${k}"><span class="gv-r"></span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
           ${S.send === 'them' ? `${field('toEmail', 'Their email address', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}
             <div class="gv-lbl">When should it arrive?</div><div class="gv-chips">${[['now', 'Straight away'], ['date', 'On a date']].map(([k, t]) => `<button type="button" class="gv-chip ${S.when === k ? 'sel' : ''}" data-when="${k}">${t}</button>`).join('')}</div>
-            ${S.when === 'date' ? field('sendOn', 'Send it on', { type: 'date', attrs: `min="${today}" max="${maxDate}"`, err: 'Please choose a date' }) + '<p class="gv-fine">It arrives in the morning, and you get your receipt today.</p>' : ''}` : ''}
+            ${S.when === 'date' ? calHtml(maxDate) : ''}` : ''}
           ${field('email', S.send === 'them' ? 'Your email, for the receipt' : 'Your email', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}</div>
         <div class="gv-buy"><div><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></div><button type="button" class="btn btn-clay gv-go">Buy this voucher <span class="arrow">→</span></button></div>
         <p class="gv-fine gv-buymsg" hidden></p>
@@ -98,6 +122,8 @@
     $$('[data-send]', root).forEach(b => b.onclick = () => { S.send = b.dataset.send; draw(); });
     $$('[data-when]', root).forEach(b => b.onclick = () => { S.when = b.dataset.when; if (S.when === 'date' && !S.sendOn) S.sendOn = ''; draw(); });
     ['to', 'from', 'msg', 'toEmail', 'email', 'sendOn'].forEach(k => { const el = $('#g_' + k, root); if (el) el[k === 'sendOn' ? 'onchange' : 'oninput'] = () => { S[k] = el.value; el.closest('.gv-f').classList.remove('bad'); if (['to', 'from', 'msg'].includes(k)) soft(); }; });
+    $$('[data-day],[data-qd]', root).forEach(b => b.onclick = () => { S.sendOn = b.dataset.day || b.dataset.qd; S.calM = S.sendOn.slice(0, 7); draw(); });
+    $$('[data-calm]', root).forEach(b => b.onclick = () => { S.calM = b.dataset.calm; draw(); });
     $('.gv-go', root).onclick = go;
   }
 
@@ -106,7 +132,7 @@
     $$('.gv-f.bad', root).forEach(x => x.classList.remove('bad'));
     if (!(v >= R.min && v <= R.max)) { $('.gv-amt-err', root).hidden = false; bad.push($('.gv-amts', root)); }
     const need = ['to', 'from', 'email'].concat(S.send === 'them' ? ['toEmail'].concat(S.when === 'date' ? ['sendOn'] : []) : []);
-    for (const k of need) { const ok = /email/i.test(k) ? okEmail(S[k]) : k === 'sendOn' ? (S.sendOn >= today && S.sendOn <= addMonths(today, R.months)) : !!S[k].trim();
+    for (const k of need) { const ok = /email/i.test(k) ? okEmail(S[k]) : k === 'sendOn' ? (S.sendOn > today && S.sendOn <= addMonths(today, R.months)) : !!S[k].trim();
       if (!ok) { const f = $(`[data-fd="${k}"]`, root); f.classList.add('bad'); bad.push(f); } }
     if (bad.length) { msg.hidden = false; msg.textContent = 'Please check the highlighted parts.'; bad[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     msg.hidden = true; openPay();
@@ -150,6 +176,9 @@
   }
 
   { const q = +new URLSearchParams(location.search).get('amt'); if (q > 0) { if (rules().amounts.includes(q)) S.amt = q; else S.custom = String(q); } }   // from the home page cards
+  // the preview sits just under the header as you scroll (user 2026-11-30): the header's height changes with the offer banner
+  const hdrTop = () => { const h = document.querySelector('header'); if (h) root.style.setProperty('--gv-top', Math.max(0, Math.round(h.getBoundingClientRect().bottom)) + 'px'); };
+  addEventListener('scroll', hdrTop, { passive: true }); addEventListener('resize', hdrTop); setTimeout(hdrTop, 300);
   draw();
   // today's prices from the live settings (the admin publishes them), so the ideas match what things cost
   if (YE) fetch(LIVE_URL + 'config.json?v=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(c => {

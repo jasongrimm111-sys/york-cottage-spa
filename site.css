@@ -1683,3 +1683,51 @@ input.em-bad{border-color:#c8574a!important;box-shadow:0 0 0 3px rgba(200,87,74,
 body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its place */
 .gv-pay .bk-side .gv-card{aspect-ratio:auto;min-height:0}.gv-pay .bk-side .gv-who{margin-top:14px}.gv-pay .bk-side .gv-msg{-webkit-line-clamp:2}
 .gv-buy{position:static;box-shadow:none}   /* only at the end of the form, not floating over the page (user 2026-11-30) */
+/* the voucher preview follows you down the page, so changes show live (user 2026-11-30) */
+.gv-left{align-self:stretch}
+.gv-stick{top:calc(var(--hdr-b,84px) + 20px)}
+@media (max-width:900px){
+  .gv-left{position:sticky;top:var(--hdr-b,84px);z-index:4;background:var(--paper);margin:0 -16px;padding:8px 16px 10px;box-shadow:0 12px 16px -14px rgba(35,40,35,.35)}
+  .gv-stick{max-width:none}
+  .gv-left .gv-card{zoom:.62;width:min(100%,560px);margin:0 auto}
+  .gv-perks{display:none}
+}
+.gv-stick{top:calc(var(--gv-top,84px) + 20px)}
+@media (max-width:900px){
+  .gv-left{top:var(--gv-top,84px)}
+  .gv-left .gv-card{zoom:1;width:auto;max-width:300px;padding:14px 16px 12px;aspect-ratio:auto;border-radius:14px}
+  .gv-left .gv-val{font-size:30px}.gv-left .gv-top i{font-size:15px;margin-top:2px}.gv-left .gv-top small,.gv-left .gv-foot small{font-size:8.5px}
+  .gv-left .gv-who{font-size:14px;margin-top:10px}.gv-left .gv-msg{font-size:13px;-webkit-line-clamp:2;margin-top:2px}
+  .gv-left .gv-foot{margin-top:8px;padding-top:8px}.gv-left .gv-foot span{font-size:11px}.gv-left .gv-code{font-size:11px!important}.gv-left .gv-lotus{width:170px;right:-30px;bottom:-40px}
+}
+/* gift voucher page: a short header so the form is near the top, and the preview on the right (user 2026-11-30) */
+.page-hero.ph-gift-vouchers{min-height:0}
+.ph-gift-vouchers .wrap{padding-top:clamp(140px,17vh,170px);padding-bottom:34px}
+.ph-gift-vouchers h1{font-size:clamp(38px,5vw,64px);margin:8px 0 8px}
+.gv-sec{padding-top:36px}
+.gv-intro{margin-bottom:28px}.gv-intro h2{font-size:clamp(28px,3.4vw,40px);margin:6px 0 10px}
+.gv-grid{grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr)}
+.gv-left{order:2}.gv-right{order:1}
+@media (max-width:900px){.gv-left{order:0}.gv-right{order:1}.ph-gift-vouchers .wrap{padding-top:130px;padding-bottom:24px}}
+/* the send-it-on date picker */
+.gv-cal{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:16px}
+.gv-quick{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.gv-q{border:1px solid var(--line);background:var(--paper);border-radius:12px;padding:8px 14px;font:inherit;text-align:left;cursor:pointer;color:var(--ink);transition:border-color .2s,background .2s}
+.gv-q b{display:block;font-size:14px;font-weight:600}.gv-q small{display:block;font-size:12px;color:var(--muted)}
+.gv-q:hover{border-color:var(--clay)}
+.gv-q.sel{background:var(--forest);border-color:var(--forest);color:var(--cream)}.gv-q.sel small{color:var(--stone)}
+.gv-month{max-width:340px}
+.gv-mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.gv-mh b{font-family:var(--serif);font-size:20px;font-weight:500}
+.gv-mh button{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:20px;line-height:1;cursor:pointer;color:var(--ink)}
+.gv-mh button:disabled{opacity:.3;cursor:default}
+.gv-wd,.gv-days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.gv-wd span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:4px 0}
+.gv-day{aspect-ratio:1;border:0;border-radius:50%;background:transparent;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;transition:background .15s}
+.gv-day:hover:not(:disabled){background:var(--sand)}
+.gv-day:disabled{color:var(--stone);cursor:default}
+.gv-day.now{box-shadow:0 0 0 1px var(--stone) inset}
+.gv-day.sel{background:var(--forest);color:var(--cream);font-weight:600}
+.gv-when{margin:12px 0 0;font-size:14px;color:var(--muted)}.gv-when b{color:var(--ink)}
+.gv-cal.bad{border-color:#a34a35}
+.page-hero.ph-gift-vouchers{padding:0}
