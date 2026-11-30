@@ -946,11 +946,17 @@
     return '';
   }
 
+  function wireNav(){
+    const back = $('.back', nav); if (back) back.onclick = () => { if (S.paying) return; if (S.step === CHOICES && S.tg > 0){ S.tg--; draw(); return; } S.step--; if (S.step === ROOMS && !needRooms()) S.step--; if (S.step === CHOICES) S.tg = S.guests - 1; draw(); };
+    const go = $('.go', nav); if (go) go.onclick = next;
+    const cl = $('.bk-close', nav); if (cl) cl.onclick = close;
+  }
   function navView(){
     if (S.ref){ nav.innerHTML = '<span></span><button class="bk-close">Close</button>'; $('.bk-close', nav).onclick = close; return; }
     const last = S.step === LAST, ask = S.p && P[S.p].kind === 'ask', pr = price();
     const label = last ? (ask ? 'Send request' : !pr.now ? 'Confirm booking' : livePay() ? (splitting(pr) ? `Pay my share, ${gbp(payNow(pr))}` : `Pay ${gbp(payNow(pr))}`) : window.YCPay ? YCPay.button(YCPay.ok(S.pm), payNow(pr)).replace(/^Pay (£[\d,.]+)$/, splitting(pr) ? 'Pay my share, $1' : 'Pay $1') : `Pay ${gbp(pr.now)}`) : S.step === CHOICES && S.tg < S.guests - 1 ? `Next: ${esc(gName(S.tg + 1).split(' ')[0])}` : 'Continue';
     nav.innerHTML = `<span class="bk-msg"></span>${PAGE ? '' : '<button class="bk-close" title="Your choices are saved">Close</button>'}${S.step ? '<button class="back">← Back</button>' : ''}<button class="btn btn-solid go">${S.paying ? '<span class="spin"></span> ' + (S.pm === 'klarna' && !ask ? 'Opening Klarna…' : 'Processing…') : label + ' <span class="arrow">→</span>'}</button>`;
+    wireNav();
   }
 
   function sideWire(){ const x = $('.side-x', side); if (x) x.onclick = close; side.querySelectorAll('[data-sgoto]').forEach(b => b.onclick = () => { S.step = +b.dataset.sgoto; draw(); }); }
@@ -1050,9 +1056,7 @@
     [['#bkAdult','adult'],['#bkAgree','agree'],['#bkMkt','mkt']].forEach(([s, k]) => { const el = $(s, body); if (el) el.onchange = () => { S[k] = el.checked; el.closest('.check').classList.remove('bad'); }; });
     { const el = $('#bkBlue', body); if (el) el.onchange = () => { if (S.blue !== el.checked) { S.times = {}; S.pairs = {}; } S.blue = el.checked; draw(); }; }
     const c = body.querySelector('[data-close]'); if (c) c.onclick = close;
-    const back = $('.back', nav); if (back) back.onclick = () => { if (S.step === CHOICES && S.tg > 0){ S.tg--; draw(); return; } S.step--; if (S.step === ROOMS && !needRooms()) S.step--; if (S.step === CHOICES) S.tg = S.guests - 1; draw(); };
-    const go = $('.go', nav); if (go) go.onclick = next;
-    const cl = $('.bk-close', nav); if (cl) cl.onclick = close;
+    wireNav();
     // start again: a second press confirms, so one stray tap doesn't lose the booking (user, 2026-11-26)
     const rs = $('.bk-reset', side); if (rs) rs.onclick = () => { if (!rs.dataset.sure) { rs.dataset.sure = '1'; rs.textContent = 'Sure? Clear it all'; rs.classList.add('sure'); setTimeout(() => { if (rs.isConnected) { delete rs.dataset.sure; rs.textContent = 'Start again'; rs.classList.remove('sure'); } }, 4000); return; }
       try { sessionStorage.removeItem(SKEY); } catch (e) {} if (S.hold && L.cfg && (L.cfg.consult || {}).endpoint) fetch(L.cfg.consult.endpoint.replace(/\/$/, '') + '/release', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hold: S.hold }) }).catch(() => {}); S.hold = null; reset(null); S.cat = null; S.promo = null; S.d = {}; S.names = []; S.roomOf = []; draw(); window.scrollTo({ top: 0 }); };
