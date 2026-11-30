@@ -121,7 +121,7 @@
     if (!VL.stripe) VL.stripe = window.Stripe(cfg.payments.stripePk);
     if (!VL.elements) { VL.elements = VL.stripe.elements({ mode: 'payment', amount: amt, currency: 'gbp', ...(VL.types.pmc ? { paymentMethodConfiguration: VL.types.pmc } : {}), fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap' }],
         appearance: { theme: 'stripe', variables: { colorPrimary: '#2f3b32', colorText: '#23281f', fontFamily: 'Manrope, system-ui, sans-serif', borderRadius: '10px' } } });
-      VL.pe = VL.elements.create('payment', { layout: { type: 'tabs' }, wallets: VL.types.wallets || {}, defaultValues: { billingDetails: { name: S.from, email: S.email } } }); }
+      VL.pe = VL.elements.create('payment', { layout: { type: 'accordion', defaultCollapsed: false, radios: true, spacedAccordionItems: true }, wallets: VL.types.wallets || {}, defaultValues: { billingDetails: { name: S.from, email: S.email } } }); }
     else VL.elements.update({ amount: amt });
     if (!$('#gpe', root)) return; try { VL.pe.unmount(); } catch (e) {} $('#gpe', root).innerHTML = ''; VL.pe.mount('#gpe');
   }
@@ -132,7 +132,7 @@
     g.disabled = true; g.innerHTML = '<span class="spin"></span> Processing…'; msg.hidden = true;
     try {
       if (!VL.elements) return fail('The payment form is still loading. Please try again in a moment.');
-      const { error } = await VL.elements.submit(); if (error) return fail(error.message || 'Please check your payment details');
+      const { error } = await VL.elements.submit().catch(e => ({ error: { message: (e && e.message) || 'That way to pay isn’t available here. Please choose another.' } })); if (error) return fail(error.message || 'Please check your payment details');
       const r = await fetch(ep() + '/vbuy-start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: value(), to: S.to, from: S.from, msg: S.msg, design: S.design, occ: S.occ, send: S.send, toEmail: S.toEmail, email: S.email, when: S.when, sendOn: S.sendOn }) });
       const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) return fail(j.error || 'We couldn’t start the payment. Nothing has been charged; please try again.');
       try { sessionStorage.setItem(SK, JSON.stringify({ ...S, pending: j.code })); } catch (e) {}   // PayPal, Klarna and banks leave the page and come back

@@ -770,7 +770,7 @@
     if (!LP.elements) {
       LP.elements = LP.stripe.elements({ mode: 'payment', amount: amt, currency: 'gbp', ...(LP.types.pmc ? { paymentMethodConfiguration: LP.types.pmc } : {}), fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap' }],
         appearance: { theme: 'stripe', variables: { colorPrimary: '#2f3b32', colorText: '#23281f', fontFamily: 'Manrope, system-ui, sans-serif', borderRadius: '10px' } } });
-      LP.pe = LP.elements.create('payment', { layout: { type: 'tabs' }, wallets: LP.types.wallets || {}, defaultValues: { billingDetails: { name: [S.d.first, S.d.last].filter(Boolean).join(' '), email: S.d.email || '' } } });
+      LP.pe = LP.elements.create('payment', { layout: { type: 'accordion', defaultCollapsed: false, radios: true, spacedAccordionItems: true }, wallets: LP.types.wallets || {}, defaultValues: { billingDetails: { name: [S.d.first, S.d.last].filter(Boolean).join(' '), email: S.d.email || '' } } });
     } else LP.elements.update({ amount: amt });
     if (!$('#pe', body)) return;   // redrawn while Stripe was loading
     try { LP.pe.unmount(); } catch (e) {}
@@ -1102,7 +1102,7 @@
     // Apple Pay and Google Pay only open straight from the tap, so Stripe's form is submitted before anything else happens
     if (livePay() && P[S.p].kind !== 'ask' && !S.holdOK && !S.submitted) { const pr0 = price(); if (pr0 && payNow(pr0) > 0) { if (!LP.elements) { msg.textContent = 'The payment form is still loading. Please try again in a moment.'; return; }
       const sub = LP.elements.submit(); S.paying = true; navView();
-      sub.then(({ error }) => { S.paying = false; if (error) { navView(); const m = $('.bk-msg', nav); if (m) m.textContent = error.message || 'Please check your payment details'; return; } S.submitted = true; next(); }); return; } }
+      sub.catch(e => ({ error: { message: (e && e.message) || 'That way to pay isn’t available here. Please choose another.' } })).then(({ error }) => { S.paying = false; if (error) { navView(); const m = $('.bk-msg', nav); if (m) m.textContent = error.message || 'Please check your payment details'; return; } S.submitted = true; next(); }); return; } }
     if (P[S.p].kind !== 'ask' && !S.holdOK) { holdThenPay(); return; }
     S.holdOK = false;
     if (livePay() && P[S.p].kind !== 'ask') { livePayNow(); return; }
