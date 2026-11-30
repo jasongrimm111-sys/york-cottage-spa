@@ -67,6 +67,7 @@
   .note{background:var(--paper);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--muted)}
   footer{text-align:center;color:var(--muted);font-size:14px;padding:0 20px 40px}
   footer a{color:var(--clay)}
+  @media (max-width:480px){.tabs{gap:6px;padding:10px 10px}.tabs a{padding:9px 12px;font-size:13.5px;white-space:nowrap}}
   @media (max-width:640px){section.v{padding:16px;border-radius:16px}header{padding:40px 16px 36px}main{padding:24px 16px 50px}.pane{gap:26px}.card{padding:16px}.rl-tbl td:first-child{white-space:normal}}
 </style>
 </head>
@@ -78,21 +79,24 @@
   <p>Two videos, the admin system the team uses every day and the website with online booking, plus every rule the booking system follows.</p>
 </header>
 <nav class="tabs" role="tablist" aria-label="Walkthrough">
-  <a href="#videos" role="tab" data-tab="videos" aria-selected="true">Videos</a>
-  <a href="#rules" role="tab" data-tab="rules" aria-selected="false">Rules</a>
+  <a href="#admin" id="tab-admin" role="tab" data-tab="admin" aria-controls="pane-admin" aria-selected="true">Admin video</a>
+  <a href="#website" id="tab-website" role="tab" data-tab="website" aria-controls="pane-website" aria-selected="false">Website demo</a>
+  <a href="#rules" id="tab-rules" role="tab" data-tab="rules" aria-controls="pane-rules" aria-selected="false">Platform Rules</a>
 </nav>
 <main>
-  <div class="pane" id="pane-videos" role="tabpanel">
+  <div class="pane" id="pane-admin" role="tabpanel" aria-labelledby="tab-admin">
     <section class="v">
-      <span class="num">Video 1 · about 10 minutes</span>
+      <span class="num">Admin video · about 10 minutes</span>
       <h2>The admin platform</h2>
       <p>Shown with sample guests (no real customer details). Covers running the day, calendars, bookings and the booking types, staff and cover, guests, emails, marketing, gift vouchers, the booking sites (Beds24), prices and the rules.</p>
       <video id="v-admin" controls preload="metadata" playsinline poster="admin-poster.jpg?v=301530"><source src="admin-walkthrough.mp4?v=301530" type="video/mp4">Your browser can’t play this video. <a href="admin-walkthrough.mp4">Download it</a>.</video>
       <h3 class="jump">Jump to a section</h3>
       <ul class="chapters" data-for="v-admin" aria-label="Sections of the admin video"><li><button type="button" data-t="0.0"><span>0:00</span>Introduction</button></li><li><button type="button" data-t="4.0"><span>0:04</span>Signing in</button></li><li><button type="button" data-t="15.4"><span>0:15</span>Day View</button></li><li><button type="button" data-t="40.4"><span>0:40</span>Consultation forms (iPad)</button></li><li><button type="button" data-t="62.4"><span>1:02</span>Days ahead and To do</button></li><li><button type="button" data-t="77.1"><span>1:17</span>Calendars and rooms</button></li><li><button type="button" data-t="101.1"><span>1:41</span>Bookings</button></li><li><button type="button" data-t="119.1"><span>1:59</span>Emails guests receive</button></li><li><button type="button" data-t="179.1"><span>2:59</span>Booking by phone</button></li><li><button type="button" data-t="196.1"><span>3:16</span>Booking types, waitlist</button></li><li><button type="button" data-t="212.1"><span>3:32</span>Staff, rota and cover</button></li><li><button type="button" data-t="252.1"><span>4:12</span>Support and customers</button></li><li><button type="button" data-t="266.1"><span>4:26</span>Marketing emails</button></li><li><button type="button" data-t="328.1"><span>5:28</span>Gift vouchers</button></li><li><button type="button" data-t="405.1"><span>6:45</span>Split the bill</button></li><li><button type="button" data-t="414.1"><span>6:54</span>Email log</button></li><li><button type="button" data-t="451.1"><span>7:31</span>Ways to pay</button></li><li><button type="button" data-t="458.1"><span>7:38</span>Booking sites (Beds24)</button></li><li><button type="button" data-t="513.1"><span>8:33</span>Discounts and reports</button></li><li><button type="button" data-t="531.1"><span>8:51</span>Sessions and treatments</button></li><li><button type="button" data-t="559.1"><span>9:19</span>Rules and prices</button></li><li><button type="button" data-t="591.1"><span>9:51</span>Settings</button></li></ul>
     </section>
+  </div>
+  <div class="pane" id="pane-website" role="tabpanel" aria-labelledby="tab-website" hidden>
     <section class="v">
-      <span class="num">Video 2 · about 9 minutes</span>
+      <span class="num">Website demo · about 9 minutes</span>
       <h2>The website &amp; booking</h2>
       <p>A tour of the website, then a booking for each type: a spa day for two, a spa break for six, treatments only and the whole house. Then buying a gift voucher, and what a guest who booked on Booking.com sees. Payments are in test mode, so nothing was charged.</p>
       <video id="v-site" controls preload="metadata" playsinline poster="website-poster.jpg?v=301530"><source src="website-walkthrough.mp4?v=301530" type="video/mp4">Your browser can’t play this video. <a href="website-walkthrough.mp4">Download it</a>.</video>
@@ -100,7 +104,7 @@
       <ul class="chapters" data-for="v-site" aria-label="Sections of the website video"><li><button type="button" data-t="0.0"><span>0:00</span>Introduction</button></li><li><button type="button" data-t="4.2"><span>0:04</span>Tour of the website</button></li><li><button type="button" data-t="57.2"><span>0:57</span>Booking a spa day</button></li><li><button type="button" data-t="131.2"><span>2:11</span>Codes and vouchers</button></li><li><button type="button" data-t="142.2"><span>2:22</span>Split the bill</button></li><li><button type="button" data-t="152.2"><span>2:32</span>Every way to pay</button></li><li><button type="button" data-t="197.2"><span>3:17</span>Booking a spa break</button></li><li><button type="button" data-t="298.2"><span>4:58</span>Treatments only</button></li><li><button type="button" data-t="367.2"><span>6:07</span>The whole house</button></li><li><button type="button" data-t="441.2"><span>7:21</span>Buying a gift voucher</button></li><li><button type="button" data-t="506.2"><span>8:26</span>Gift voucher emails</button></li><li><button type="button" data-t="528.2"><span>8:48</span>Booking.com (Beds24)</button></li></ul>
     </section>
   </div>
-  <div class="pane" id="pane-rules" role="tabpanel" hidden>
+  <div class="pane" id="pane-rules" role="tabpanel" aria-labelledby="tab-rules" hidden>
     <div>
       <p class="rules-intro">Every rule the booking system follows, in plain English, worked out from the current settings. The same rules apply on the website and in the admin.</p>
       <nav class="rl-toc"><a href="#rl-glance" data-rl="glance">The big rules</a><a href="#rl-hours" data-rl="hours">Hours</a><a href="#rl-types" data-rl="types">Booking types</a><a href="#rl-prices" data-rl="prices">Prices</a><a href="#rl-treat" data-rl="treat">Treatments</a><a href="#rl-plan" data-rl="plan">Planning</a><a href="#rl-cover" data-rl="cover">Staff cover</a><a href="#rl-breaks" data-rl="breaks">Breaks</a><a href="#rl-food" data-rl="food">Food</a><a href="#rl-cap" data-rl="cap">Capacity</a><a href="#rl-online" data-rl="online">Online</a><a href="#rl-pay" data-rl="pay">Paying</a><a href="#rl-gift" data-rl="gift">Gift vouchers</a><a href="#rl-emails" data-rl="emails">Emails</a><a href="#rl-sites" data-rl="sites">Booking sites</a></nav><section class="card rl-card" id="rl-glance"><div class="card-h"><h3>The big rules</h3></div><p class="muted rl-intro">What the booking system always makes sure of, on the website and in the admin.</p><ul class="rl-list"><li>A day or session is only offered if <b>every guest’s included treatment</b> can be given a time, after the lunch or food service has been staffed.</li><li>An extra treatment is only offered if <b>everyone’s treatments still fit</b> with it.</li><li>Guests choose a time for every treatment before they can pay. Changing the date or session clears their treatment choices and times.</li><li>Just before paying, the times are checked again and <b>held for 30 minutes</b>. If two people pay for the same time at once, only the first gets it; the other is asked to choose again and isn’t charged.</li><li>Treatments are planned at the <b>earliest free time</b>. Guests are put side by side only if that delays them by 30 minutes or less.</li><li>Treatments can start on the hour and half hour, or <b>back to back</b>, as soon as a therapist and room are free again (to the nearest 5 minutes).</li><li><b>Treatments only</b> can still be booked while the spa is booked “just for” a group, but never during the hours a whole-house stay has the spa.</li><li><b>Weekends are kept for the whole house</b>: spa days, Spa Access and treatments only can’t be booked Fridays from 14:00, all day Saturday and Sundays until 12:00, whether or not the house has sold, so one small booking can’t stop a whole-house weekend.</li><li>On a <b>whole-house check-in day</b>, morning sessions and treatments only can still be booked (before the house has the spa); on its <b>check-out day</b>, afternoon and evening sessions and treatments only can. Days in between are the house’s alone. <b>Groups</b> can’t be on any day of a whole-house stay.</li><li>No therapist is booked over their hours, breaks, time off, food duty, or daily hands-on limit.</li></ul></section><section class="card rl-card" id="rl-hours"><div class="card-h"><h3>House and spa hours</h3></div>
@@ -151,14 +155,12 @@
 </main>
 <footer>See the website itself: <a href="../">yorkcottages.grimmittgames.com</a></footer>
 <script>
-  // tabs: #videos / #rules (and any #rl-… link inside the rules opens the Rules tab)
+  // tabs: #admin / #website / #rules (and any #rl-… link inside the rules opens the Rules tab)
   (function () {
     const tabs = document.querySelectorAll('[data-tab]');
     function show(name, keepScroll) {
       tabs.forEach(t => t.setAttribute('aria-selected', String(t.dataset.tab === name)));
-      document.getElementById('pane-videos').hidden = name !== 'videos';
-      document.getElementById('pane-rules').hidden = name !== 'rules';
-      if (name !== 'videos') document.querySelectorAll('video').forEach(v => v.pause());
+      ['admin', 'website', 'rules'].forEach(k => { const p = document.getElementById('pane-' + k); p.hidden = k !== name; if (p.hidden) p.querySelectorAll('video').forEach(v => v.pause()); });
       if (!keepScroll) window.scrollTo({ top: document.querySelector('.tabs').offsetTop, behavior: 'smooth' });
     }
     tabs.forEach(t => t.addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', '#' + t.dataset.tab); show(t.dataset.tab); }));
@@ -174,6 +176,7 @@
       v.addEventListener('timeupdate', () => mark(v.currentTime)); v.addEventListener('seeked', () => mark(v.currentTime));
     });
     const h = location.hash.slice(1);
+    if (h === 'website') show('website', true);
     if (h === 'rules' || h.startsWith('rl-')) { show('rules', true); if (h.startsWith('rl-')) setTimeout(() => document.getElementById(h)?.scrollIntoView(), 50); }
   })();
 </script>
