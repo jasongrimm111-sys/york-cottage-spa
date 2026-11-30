@@ -1820,3 +1820,4 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 .wb-apple{background:#000;color:#fff}.wb-apple .pm-logo{font-size:18px;height:auto}.wb-apple svg{width:16px;height:19px}
 .wb-google{background:#000;color:#fff}
 @media (max-width:560px){.pm-tabs.pm-6{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-6 .pm{flex-direction:column;align-items:flex-start}}
+.wallet-box{display:flex;align-items:flex-start;gap:12px}.wallet-box .k-small{margin:0}.wallet-ic{flex:none;padding-top:2px}.wallet-ic .pm-logo{cursor:default}
