@@ -724,7 +724,11 @@
   const r2p = x => Math.round(x * 100) / 100;
   // split the bill: offered for groups when it's switched on in the admin (Settings → Payments)
   const splitCfg = () => ((L.cfg || {}).payments || {}).split || { on: true, minGuests: 2, payWithinHours: 48 };
-  const canSplit = pr => !!pr && pr.now > 0 && P[S.p].kind !== 'ask' && splitCfg().on !== false && S.guests >= (+splitCfg().minGuests || 2);
+  const splitHrs = () => +splitCfg().payWithinHours || 48;
+  // everyone needs time to pay before the visit: only offered when the visit day starts more than that many hours away
+  const splitSoon = () => !S.date || (S.date - Date.now()) / 3600e3 <= splitHrs();
+  const splitGroup = pr => !!pr && pr.now > 0 && P[S.p].kind !== 'ask' && splitCfg().on !== false && S.guests >= (+splitCfg().minGuests || 2);
+  const canSplit = pr => splitGroup(pr) && !splitSoon();
   const splitting = pr => canSplit(pr) && S.split && S.split.on;
   // equal shares of today's amount; the lead guest's share takes the odd pennies
   // what each guest's own treatments cost (their extras, after the head spa offer)
@@ -735,11 +739,11 @@
     const sh = cost.map(c => Math.floor(pr.now * c / all * 100) / 100); sh[0] = r2p(pr.now - sh.slice(1).reduce((a, x) => a + x, 0)); return sh; };
   const payNow = pr => splitting(pr) ? shares(pr)[0] : pr.now;
   function splitBox(pr){
-    if (!canSplit(pr)) return '';
+    if (!canSplit(pr)) return splitGroup(pr) && splitSoon() ? `<p class="k-small sp-soon">Split the bill is offered for visits more than ${splitHrs()} hours away, so everyone has time to pay their share.</p>` : '';
     S.split = S.split || { on: false, emails: {} }; const sh = shares(pr), hrs = +splitCfg().payWithinHours || 48;
     return `<div class="bsplit"><div class="split-h"><b>Who’s paying?</b><div class="split-opts">${[[false, 'I’ll pay for everyone'], [true, 'Split the bill']].map(([on, t]) => `<button type="button" class="${!!S.split.on === on ? 'sel' : ''}" data-split="${on ? 1 : 0}">${t}</button>`).join('')}</div></div>
-      ${S.split.on ? `<p class="k-small">You pay your share now and the booking is confirmed. Everyone else gets their own secure link to pay theirs within ${hrs} hours. Each person pays for their own treatments, and the rest is shared equally. If a share isn’t paid by then, we’ll ask you to pay the rest.${pr.bal ? ' The balance later is paid by you.' : ''}${S.p === 'house' ? ' The £500 damage hold stays with you as the lead guest: it’s placed on your card only, never split.' : ''}</p>
-        <ul class="split-list">${sh.map((a, i) => `<li><span class="sp-n"><b>${esc(gName(i))}</b><small>${[i ? '' : 'You, paying now', ownTreat(i) > 0 ? 'includes their treatments' : ''].filter(Boolean).join(' · ')}</small></span>${i ? `<span class="bk-field sp-e" data-fd="sp${i}"><input id="bk_sp${i}" type="email" placeholder="Their email" value="${esc(S.split.emails[i] || '')}" autocomplete="off"><span class="err">Please add their email</span></span>` : '<span></span>'}<b class="sp-a">${gbp(a)}</b></li>`).join('')}</ul>` : ''}</div>`;
+      ${S.split.on ? `<p class="k-small">You pay your share now and the booking is confirmed. Everyone else gets their own secure link to pay theirs within ${hrs} hours. Each person pays for their own treatments, and the rest is shared equally. If a share isn’t paid in time, we’ll email you a link to pay what’s left, so the booking is never left short.${pr.bal ? ' The balance later is paid by you.' : ''}${S.p === 'house' ? ' The £500 damage hold stays with you as the lead guest: it’s placed on your card only, never split.' : ''}</p>
+        <ul class="split-list">${sh.map((a, i) => `<li><span class="sp-n"><b>${esc(gName(i))}</b><small>${[i ? '' : 'You, paying now', ownTreat(i) > 0 ? (i ? 'includes their treatments' : 'includes your treatments') : ''].filter(Boolean).join(' · ')}</small></span>${i ? `<span class="bk-field sp-e" data-fd="sp${i}"><input id="bk_sp${i}" type="email" placeholder="Their email" value="${esc(S.split.emails[i] || '')}" autocomplete="off"><span class="err">Please add their email</span></span>` : '<span></span>'}<b class="sp-a">${gbp(a)}</b></li>`).join('')}</ul>` : ''}</div>`;
   }
   // on the payment step, just what was applied (changed on the step before)
   function applied(pr){
@@ -790,7 +794,7 @@
     r.sub ? `<li class="cf-sub">${esc(r.sub)}</li>` : r.t ? `<li class="cf-t"><span>${esc(r.t)}</span><b>${esc(r.v)}</b></li>` : r.note ? `<li class="cf-note">${r.html ? r.note : esc(r.note)}</li>`
       : `<li class="${r.big ? 'cf-big' : ''}"><span>${esc(r.l)}</span><b>${r.html ? r.v : esc(r.v)}</b></li>`).join('')}</ul></section>`;
   // the booking just made, read-only, for the demo video and anything that shows its confirmation email (2026-11-28)
-  function lastBooking(){ try { const pr = price(); window.YCLastBooking = Object.freeze({ ...engineBooking(), split: S.paid && S.paid.split ? S.paid.split : null, items: (S.plan || []).slice(), ref: S.ref, nights: P[S.p].rule ? S.nights : 0, customer: { first: S.d.first, last: S.d.last, email: S.d.email, phone: S.d.phone }, total: pr ? pr.total : 0, paid: pr ? pr.now : 0, balance: pr ? pr.bal : 0, balanceDue: pr && pr.balDue ? iso(pr.balDue) : null }); } catch (e) {} }
+  function lastBooking(){ try { const pr = price(); window.YCLastBooking = Object.freeze({ ...engineBooking(), split: S.paid && S.paid.split ? S.paid.split : null, splitDue: S.paid && S.paid.splitDue || null, items: (S.plan || []).slice(), ref: S.ref, nights: P[S.p].rule ? S.nights : 0, customer: { first: S.d.first, last: S.d.last, email: S.d.email, phone: S.d.phone }, total: pr ? pr.total : 0, paid: pr ? pr.now : 0, balance: pr ? pr.bal : 0, balanceDue: pr && pr.balDue ? iso(pr.balDue) : null }); } catch (e) {} }
   function doneView(){
     const p = P[S.p], ask = p.kind === 'ask', pr = price(), stay = !!p.rule;
     const paidLine = S.paid && S.paid.voucher ? `${gbp(S.paid.voucher.amount)} from gift voucher ${esc(S.paid.voucher.code)}${S.paid.voucher.left > 0 ? ` (${gbp(S.paid.voucher.left)} left on it)` : ''}` : '';
@@ -1016,7 +1020,7 @@
     S.holdOK = false;
     // CONNECT: create the booking (server) -> Stripe PaymentIntent -> stripe.confirmPayment(); show the confirmation on success.
     // Test mode: simulate a successful Stripe payment. No request is sent anywhere.
-    { const pr = price(), sp = pr && splitting(pr) ? shares(pr) : null; S.paid = pr ? { split: sp ? sp.map((a, i) => ({ guest: i, name: gName(i), email: i ? (S.split.emails[i] || '').trim() : S.d.email, amount: a, paid: i === 0 })) : null, method: pr.now ? S.pm : 'voucher', amount: sp ? sp[0] : pr.now, id: 'pi_test_' + Math.random().toString(36).slice(2, 14), voucher: pr.voucher ? { code: S.voucher.code, amount: pr.voucher, left: pr.voucherLeft } : null } : null; }
+    { const pr = price(), sp = pr && splitting(pr) ? shares(pr) : null; S.paid = pr ? { splitDue: sp ? new Date(Date.now() + splitHrs() * 3600e3).toISOString() : null, split: sp ? sp.map((a, i) => ({ guest: i, name: gName(i), email: i ? (S.split.emails[i] || '').trim() : S.d.email, amount: a, paid: i === 0 })) : null, method: pr.now ? S.pm : 'voucher', amount: sp ? sp[0] : pr.now, id: 'pi_test_' + Math.random().toString(36).slice(2, 14), voucher: pr.voucher ? { code: S.voucher.code, amount: pr.voucher, left: pr.voucherLeft } : null } : null; }
     S.paying = true; navView();
     // an enquiry goes to the team as a support message (user, 2026-11-26), with a link for the guest to follow it
     if (P[S.p].kind === 'ask') {
