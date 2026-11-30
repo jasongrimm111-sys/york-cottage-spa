@@ -157,6 +157,13 @@ export default {
       const ok = await file(env, 'channels/ping/' + Date.now() + '.json', { at: new Date().toISOString() }, 'Beds24 booking ping');
       return new Response(ok ? 'OK' : 'Could not save', { status: ok ? 200 : 502 });
     }
+    // health check (2026-11-30): only says whether each key works, never the key itself
+    if (request.method === 'GET' && url.pathname === '/health') {
+      if (tooMany('health', 30)) return new Response('Busy', { status: 429 });
+      const gh = env.GITHUB_TOKEN ? (await fetch('https://api.github.com/repos/' + env.DATA_REPO, { headers: GH(env) })).ok : false;
+      let stripe = 'missing'; if (env.STRIPE_SECRET_KEY) { const r = await fetch('https://api.stripe.com/v1/balance', { headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY } }); stripe = r.ok ? (env.STRIPE_SECRET_KEY.startsWith('sk_live_') ? 'live' : 'test') : 'not working'; }
+      return Response.json({ github: gh ? 'working' : 'not working', stripe }, { headers: { 'Cache-Control': 'no-store' } });
+    }
     if (!allowed.includes(origin)) return out({ error: 'Not allowed' }, 403);
 
     // the conversation for a ticket (ticket.html)
