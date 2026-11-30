@@ -174,8 +174,8 @@
       <div class="done-ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 5 5L20 7"/></svg></div>
       <h3>A lovely gift, <em>${esc(S.from.split(' ')[0])}</em></h3><p class="gv-fine">Stripe test payment · no money was taken.</p>
       <ol class="next">${S.send === 'them' ? `<li>${S.when === 'date' ? `We’ll email it to ${esc(S.to)} on ${nice(S.sendOn)}, in the morning.` : `We’ve emailed it to ${esc(S.to)} at ${esc(S.toEmail)}.`}</li><li>Your receipt, with a copy of the voucher, is on its way to ${esc(S.email)}.</li>`
-        : `<li>The voucher is on its way to ${esc(S.email)}, ready to forward or print.</li>`}<li>${esc(S.to)} enters the code ${esc(S.paid.code)} when they book online, or quotes it when they call.</li></ol></div>
-      <div class="gv-nav"><span></span><button type="button" class="btn btn-clay gv-again">Buy another voucher <span class="arrow">→</span></button></div></div></div>`;
+        : `<li>The voucher is on its way to ${esc(S.email)}, to forward, or to print with the print-friendly version.</li>`}<li>${esc(S.to)} enters the code ${esc(S.paid.code)} when they book online, or quotes it when they call.</li></ol></div>
+      <div class="gv-nav">${S.send === 'me' && YE ? `<a class="gv-back" href="${esc(YE.voucherPrintURL(location.origin, { code: S.paid.code, value: value(), recipient: S.to.trim(), buyer: S.from.trim(), message: S.msg.trim(), design: S.design, expires: addMonths(S.paid.sold, R.months) }))}" target="_blank" rel="noopener">Print the voucher</a>` : '<span></span>'}<button type="button" class="btn btn-clay gv-again">Buy another voucher <span class="arrow">→</span></button></div></div></div>`;
     $('.gv-again', root).onclick = () => { Object.assign(S, { paid: null, step: 0, to: '', msg: '', occ: '', toEmail: '', sendOn: '', when: 'now', calM: '' }); draw(); top(); };
   }
 
