@@ -108,7 +108,8 @@ function bookingView(cfg, b, today) {
 async function takeHold(env, b, release, voucher) {
   for (let attempt = 0; attempt < 5; attempt++) {
     const [{ data: cfg }, holds, vs] = await Promise.all([raw(env, 'config.json'), raw(env, 'holds/active.json'), voucher ? raw(env, 'vouchers.json') : Promise.resolve({ data: null })]);
-    let list = live(holds.data).filter(h => h.id !== release);
+    const rel = [].concat(release || []);
+    let list = live(holds.data).filter(h => !rel.includes(h.id));
     // the gift voucher must still have enough on it, counting other people paying with it right now
     if (voucher) { const st = voucherState(vs.data, list, voucher.code); if (st.why || st.free + 0.001 < voucher.amount) return { ok: false, voucher: { balance: st.free || 0 }, why: st.why || `That gift voucher now has £${st.free} on it. Please check the price and try again.` }; }
     if (b) {
@@ -371,7 +372,9 @@ export default {
           exclusive: !!b.exclusive, breakfast: !!b.breakfast, times: b.times && typeof b.times === 'object' ? b.times : {}, pairs: b.pairs && typeof b.pairs === 'object' ? b.pairs : {} };
         const vcode = body.voucher ? clean(body.voucher.code, 32).toUpperCase() : '';
         const vc = vcode && VCODE.test(vcode) && +body.voucher.amount > 0 ? { code: vcode, amount: Math.round(+body.voucher.amount * 100) / 100 } : null;
-        const r = await takeHold(env, bk, body.release ? clean(body.release, 12) : null, vc);
+        // the guest's own earlier holds (this one, and any from other tabs in the same browser) are let go first
+        const rel = [].concat(body.release || [], Array.isArray(body.mine) ? body.mine : []).map(x => clean(x, 12)).filter(x => /^H-[A-Z0-9]{8}$/.test(x)).slice(0, 8);
+        const r = await takeHold(env, bk, rel, vc);
         return out(r, r.ok ? 200 : 409);
       } catch (e) { return out({ error: 'Could not check availability just now' }, 502); }
     }

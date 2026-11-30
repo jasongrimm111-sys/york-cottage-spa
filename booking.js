@@ -33,6 +33,10 @@
   const L = { cfg: window.YC_DEFAULTS ? JSON.parse(JSON.stringify(window.YC_DEFAULTS)) : null, ix: null, ok: false };
   L.ix = YE ? YE.fromBusy({}) : null;
   const fill = (o, d) => { if (o == null) return d; if (typeof d !== 'object' || Array.isArray(d) || !d) return o; for (const k in d) o[k] = k in o ? fill(o[k], d[k]) : d[k]; return o; };
+  // the holds this browser has taken (every tab): its own times never show as someone else's
+  const MYH = 'yc-my-holds';
+  function myHolds(){ try { return (JSON.parse(localStorage.getItem(MYH) || '[]') || []).filter(h => h && h.id && new Date(h.exp).getTime() > Date.now()); } catch (e) { return []; } }
+  function keepHold(id, pub, exp){ try { localStorage.setItem(MYH, JSON.stringify(myHolds().filter(h => h.id !== id).concat({ id, pub, exp: exp || new Date(Date.now() + 36e5).toISOString() }).slice(-8))); } catch (e) {} }
   async function loadLive() {
     if (!YE || !L.cfg) return;
     try {
@@ -42,7 +46,7 @@
       if (c && window.YCPay) YCPay.config(L.cfg);   // the ways to pay switched on in the admin
       if (b) L.ix = YE.fromBusy(b);
       const ep = c && (c.consult || {}).endpoint;
-      if (ep && L.ix) { try { const h = await (await fetch(ep.replace(/\/$/, '') + '/holds', { cache: 'no-store' })).json(); for (const x of (h.holds || [])) if (x.pub ? x.pub !== S.holdPub : x.id !== S.hold) YE.addToIndex(L.cfg, L.ix, x); } catch (e) {} }
+      if (ep && L.ix) { try { const h = await (await fetch(ep.replace(/\/$/, '') + '/holds', { cache: 'no-store' })).json(); const mine = myHolds(); for (const x of (h.holds || [])) if (x.pub ? x.pub !== S.holdPub && !mine.some(m => m.pub === x.pub) : x.id !== S.hold) YE.addToIndex(L.cfg, L.ix, x); } catch (e) {} }
       L.ok = !!c; applyLive();
       if (box.classList.contains('on')) draw();
     } catch (e) { /* keep the built-in rules */ }
@@ -778,6 +782,7 @@
   }
   // after paying: the same confirmation as before, with the booking's real reference
   function finishBooked(ref, pr, pi){
+    try { localStorage.setItem(MYH, JSON.stringify(myHolds().filter(h => h.id !== S.hold))); } catch (e) {}   // a booked hold is never let go by a later booking
     const sp = pr && splitting(pr) ? shares(pr) : null;
     S.paid = pr ? { splitDue: sp ? new Date(Date.now() + splitHrs() * 3600e3).toISOString() : null, split: sp ? sp.map((a, i) => ({ guest: i, name: gName(i), email: i ? (S.split.emails[i] || '').trim() : S.d.email, amount: a, paid: i === 0 })) : null,
       method: pi ? (((pi.payment_method_types || [])[0]) || 'card') : 'voucher', amount: sp ? sp[0] : pr.now, id: pi ? pi.id : '', live: true, voucher: pr.voucher ? { code: S.voucher.code, amount: pr.voucher, left: pr.voucherLeft } : null } : null;
@@ -1138,10 +1143,10 @@
       const b = { ...engineBooking(), breakfast: !!(S.bfast && P[S.p].bfast), rooms: P[S.p].rule ? [...new Set((S.roomOf || []).filter(Boolean))] : [] };
       b.guestList = b.guestList.map(g => ({ included: g.included, food: g.food, extras: g.extras }));
       const pv = price(), voucher = pv && pv.voucher ? { code: S.voucher.code, amount: pv.voucher } : null;
-      const r = await fetch(ep.replace(/\/$/, '') + '/hold', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: b, release: S.hold || null, voucher }) });
+      const r = await fetch(ep.replace(/\/$/, '') + '/hold', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: b, release: S.hold || null, mine: myHolds().map(h => h.id), voucher }) });
       const j = await r.json().catch(() => ({}));
       S.paying = false;
-      if (r.ok && j.ok) { S.hold = j.hold; S.holdPub = j.pub || null; S.holdOK = true; next(); return; }
+      if (r.ok && j.ok) { try { localStorage.setItem(MYH, JSON.stringify(myHolds().filter(h => h.id !== S.hold))); } catch (e) {} S.hold = j.hold; S.holdPub = j.pub || null; keepHold(j.hold, j.pub, j.expires); S.holdOK = true; next(); return; }
       if (j.voucher) { S.voucher = j.voucher.balance > 0 ? { ...S.voucher, balance: j.voucher.balance } : null; S.promoMsg = j.why; draw(); return; }
       S.submitted = false;
       if (j.gone) { await loadLive(); resetAfter(); S.step = DATE; S.goneMsg = (j.why || 'Someone has just booked that time') + '. Please choose again; nothing has been charged.'; draw(); return; }
@@ -1150,6 +1155,7 @@
   }
   loadLive();
   setTimeout(() => { paidReturn().catch(() => {}); }, 900);
+  addEventListener('pageshow', e => { if (!e.persisted || !S.paying || S.ref) return; S.paying = false; S.submitted = false; S.holdOK = false; navView(); const m = $('.bk-msg', nav); if (m) m.textContent = 'That payment wasn’t finished. Nothing has been charged; please try again or choose another way to pay.'; });
 
   if (PAGE) {
     const q = new URLSearchParams(location.search), k = q.get('b'), tr = q.get('tr'), pr = q.get('promo');
