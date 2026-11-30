@@ -1,7 +1,7 @@
 /* York Cottage AI chat - on every page.
    Answers from the spa's own facts. If YC_CHAT.endpoint is set (see chat-worker/), questions go to Claude
    through that small server; otherwise the built-in answers below are used. Email is always the last resort. */
-window.YC_CHAT = Object.assign({ endpoint: '', email: 'our contact form', phone: '01933 580 100' }, window.YC_CHAT || {});
+window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cottage-chat.workers.dev', email: 'our contact form', phone: '01933 580 100' }, window.YC_CHAT || {});
 
 (() => {
   const C = window.YC_CHAT;
@@ -25,7 +25,7 @@ window.YC_CHAT = Object.assign({ endpoint: '', email: 'our contact form', phone:
   root.innerHTML = `
     <button class="ycc-fab" aria-label="Chat with us"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></svg><span>Ask us</span></button>
     <div class="ycc-panel" role="dialog" aria-label="York Cottage chat" hidden>
-      <div class="ycc-head"><div><b>York Cottage</b><small><i></i>Instant answers, 24/7</small></div><button class="ycc-x" aria-label="Close chat">&times;</button></div>
+      <div class="ycc-head"><div><b>York Cottage</b><small><i></i>AI assistant, 24/7</small></div><button class="ycc-x" aria-label="Close chat">&times;</button></div>
       <div class="ycc-log" aria-live="polite"></div>
       <div class="ycc-sugg"></div>
       <form class="ycc-form"><input type="text" placeholder="Ask about times, prices, stays…" aria-label="Your question" maxlength="500"><button aria-label="Send"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h15M13 6l6 6-6 6"/></svg></button></form>
@@ -74,7 +74,7 @@ window.YC_CHAT = Object.assign({ endpoint: '', email: 'our contact form', phone:
 
   function open(){
     panel.hidden = false; root.classList.add('on'); input.focus();
-    if (!logEl.children.length){ const w = document.createElement('div'); w.className = 'ycc-welcome'; w.innerHTML = '<b>Hi, how can we help?</b><span>Ask about times, prices, stays, treatments or booking.</span>'; logEl.appendChild(w); logEl.appendChild(sugg); showSugg(); }
+    if (!logEl.children.length){ const w = document.createElement('div'); w.className = 'ycc-welcome'; w.innerHTML = '<b>Hi, how can we help?</b><span>Ask about times, prices, stays, treatments or booking. Our AI assistant answers, so please don’t share health or payment details.</span>'; logEl.appendChild(w); logEl.appendChild(sugg); showSugg(); }
   }
   function close(){ panel.hidden = true; root.classList.remove('on'); fab.focus(); }
   fab.onclick = () => panel.hidden ? open() : close();
