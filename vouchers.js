@@ -84,7 +84,7 @@
   }
 
   // three steps, one at a time (user 2026-11-30: "a 3 step process rather than 1 long page"); the preview stays alongside
-  const STEPS = [['Amount', 'Choose an <em>amount</em>'], ['Personalise', 'Make it <em>personal</em>'], ['Delivery', 'How should it <em>arrive</em>?']];
+  const STEPS = [['Amount', 'Choose an <em>amount</em>'], ['Personalise', 'Make it <em>personal</em>'], ['Delivery', 'How should it <em>arrive</em>?'], ['Pay', 'Check and <em>pay</em>']];
   S.step = S.step || 0;
   function stepHtml(R, v, maxDate) {
     if (S.step === 0) return `<div class="gv-amts" role="group" aria-label="Amount">${R.amounts.map(a => `<button type="button" class="gv-amt ${S.custom === '' && S.amt === a ? 'sel' : ''}" data-amt="${a}">${gbp(a)}</button>`).join('')}
@@ -95,6 +95,14 @@
       <div class="gv-lbl">The occasion <em>optional</em></div><div class="gv-chips">${OCC.map(([k, t]) => `<button type="button" class="gv-chip ${S.occ === k ? 'sel' : ''}" data-occ="${k}">${t}</button>`).join('')}</div>
       ${field('msg', 'Your message', { area: true, opt: true, ph: 'Write a few words for them' })}
       <div class="gv-lbl">Choose a design</div><div class="gv-designs">${DESIGNS.map(([k, t]) => `<button type="button" class="gv-des ${S.design === k ? 'sel' : ''}" data-des="${k}" aria-label="${t} design"><span class="gv-sw d-${k}"></span>${t}</button>`).join('')}</div>`;
+    if (S.step === 3) { const arrive = S.send === 'them' ? (S.when === 'date' ? `${esc(S.toEmail)}, on ${nice(S.sendOn)}` : `${esc(S.toEmail)}, straight away`) : esc(S.email);
+      return `<div class="gv-pay2"><ul class="gv-sum">${[['Gift voucher', gbp(v), 0], ['For', esc(S.to), 1], ['From', esc(S.from), 1], S.msg.trim() && ['Message', esc(S.msg.trim()), 1], ['Design', esc((DESIGNS.find(d => d[0] === S.design) || [, ''])[1]), 1], ['Sent to', arrive, 2], S.send === 'them' && ['Receipt to', esc(S.email), 2]].filter(Boolean)
+          .map(([a, b, st]) => `<li><span>${a}</span><b>${b}</b>${st ? `<button type="button" class="gv-chg" data-go="${st}">Change</button>` : ''}</li>`).join('')}</ul>
+        <div class="stripe"><div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
+          <div class="pm-tabs"><button type="button" class="pm ${S.pm === 'card' ? 'sel' : ''}" data-pm="card">Card</button><button type="button" class="pm ${S.pm === 'klarna' ? 'sel' : ''}" data-pm="klarna"><span class="klarna-logo">Klarna.</span>Pay in 3</button></div>
+          ${S.pm === 'card' ? `<div class="card-form"><label>Card number<input value="4242 4242 4242 4242" readonly tabindex="-1"></label><div class="cf-2"><label>Expiry<input value="12 / 34" readonly tabindex="-1"></label><label>CVC<input value="123" readonly tabindex="-1"></label></div><p class="k-small">Test mode: Stripe’s test card is used and nothing is charged.</p></div>`
+            : `<div class="klarna-box"><p><b>3 interest-free payments of ${gbp(Math.round(v / 3 * 100) / 100)}</b></p><p class="k-small">You’ll confirm with Klarna. Subject to approval.</p></div>`}</div>
+        <p class="gv-fine">Valid for ${R.months} months from today. Gift vouchers can’t be refunded or exchanged for cash.</p></div>`; }
     return `<div class="gv-send">${[['them', 'Email it to them', 'We send it to them, now or on the day you choose'], ['me', 'Email it to me', 'To forward, or print and put in a card']].map(([k, t, sub]) => `<button type="button" class="gv-opt ${S.send === k ? 'sel' : ''}" data-send="${k}"><span class="gv-r"></span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
       ${S.send === 'them' ? `${field('toEmail', 'Their email address', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}
         <div class="gv-lbl">When should it arrive?</div><div class="gv-chips">${[['now', 'Straight away'], ['date', 'On a date']].map(([k, t]) => `<button type="button" class="gv-chip ${S.when === k ? 'sel' : ''}" data-when="${k}">${t}</button>`).join('')}</div>
@@ -102,14 +110,15 @@
       ${field('email', S.send === 'them' ? 'Your email, for the receipt' : 'Your email', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}`;
   }
   function draw() {
-    const R = rules(), v = value(), maxDate = addMonths(today, R.months), last = S.step === 2;
+    const R = rules(), v = value(), maxDate = addMonths(today, R.months), last = S.step === 3;
+    if (S.paid) return doneView(R);
     root.innerHTML = `<div class="gv-grid">
       <div class="gv-left"><div class="gv-stick">${cardHtml()}<ul class="gv-perks"><li>Sent by email, straight away or on the day you choose</li><li>Valid for ${R.months} months, for spa days, treatments and stays</li><li>Spend it over more than one visit</li></ul></div></div>
       <div class="gv-right">
         
         <div class="gv-step"><ol class="gv-stepper">${STEPS.map(([t], i) => `<li class="${i === S.step ? 'now' : i < S.step ? 'done' : ''}"><button type="button" data-step="${i}" ${i > S.step ? 'disabled' : ''}><i>${i < S.step ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol><div class="gv-h"><h3>${STEPS[S.step][1]}</h3></div>${stepHtml(R, v, maxDate)}</div>
         <div class="gv-nav">${S.step ? '<button type="button" class="gv-back">← Back</button>' : '<span></span>'}
-          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? 'Buy this voucher' : 'Continue'} <span class="arrow">→</span></button></div></div>
+          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? (S.pm === 'klarna' ? 'Continue with Klarna' : 'Pay ' + gbp(v)) : S.step === 2 ? 'Continue to pay' : 'Continue'} <span class="arrow">→</span></button></div></div>
         <p class="gv-fine gv-buymsg" hidden></p>
       </div></div>`;
     wire();
@@ -137,6 +146,8 @@
     ['to', 'from', 'msg', 'toEmail', 'email'].forEach(k => { const el = $('#g_' + k, root); if (el) el.oninput = () => { S[k] = el.value; el.closest('.gv-f').classList.remove('bad'); if (['to', 'from', 'msg'].includes(k)) soft(); }; });
     $$('[data-day],[data-qd]', root).forEach(b => b.onclick = () => { S.sendOn = b.dataset.day || b.dataset.qd; S.calM = S.sendOn.slice(0, 7); draw(); });
     $$('[data-calm]', root).forEach(b => b.onclick = () => { S.calM = b.dataset.calm; draw(); });
+    $$('[data-pm]', root).forEach(b => b.onclick = () => { S.pm = b.dataset.pm; draw(); });
+    $$('[data-go]', root).forEach(b => b.onclick = () => { S.step = +b.dataset.go; draw(); top(); });
     $$('[data-step]', root).forEach(b => b.onclick = () => { const n = +b.dataset.step; if (n < S.step) { S.step = n; draw(); top(); } });
     const bk = $('.gv-back', root); if (bk) bk.onclick = () => { S.step--; draw(); top(); };
     $('.gv-go', root).onclick = go;
@@ -154,8 +165,20 @@
       if (!ok) { const f = $(`[data-fd="${k}"]`, root); f.classList.add('bad'); bad.push(f); } }
     if (bad.length) { msg.hidden = false; msg.textContent = 'Please check the highlighted parts.'; bad[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     msg.hidden = true;
-    if (S.step < 2) { S.step++; draw(); top(); const f = $('.gv-step input, .gv-step button', root); if (f && S.step === 1) setTimeout(() => { try { $('#g_to', root).focus({ preventScroll: true }); } catch (e) {} }, 50); return; }
-    openPay();
+    if (S.step < 3) { S.step++; draw(); top(); const f = $('.gv-step input, .gv-step button', root); if (f && S.step === 1) setTimeout(() => { try { $('#g_to', root).focus({ preventScroll: true }); } catch (e) {} }, 50); return; }
+    // the payment (test mode): CONNECT to Stripe through the receiver, as noted at the top
+    const g = $('.gv-go', root); g.disabled = true; g.innerHTML = '<span class="spin"></span> Processing…';
+    setTimeout(() => { S.paid = { code: 'YCV-' + Math.random().toString(36).slice(2, 8).toUpperCase(), sold: today }; draw(); top(); }, 1200);
+  }
+  // after paying: the thank-you, in the same panel, with the finished voucher alongside
+  function doneView(R) {
+    root.innerHTML = `<div class="gv-grid"><div class="gv-left"><div class="gv-stick">${cardHtml()}</div></div><div class="gv-right"><div class="gv-step gv-done2">
+      <div class="done-ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 5 5L20 7"/></svg></div>
+      <h3>A lovely gift, <em>${esc(S.from.split(' ')[0])}</em></h3><p class="gv-fine">Stripe test payment · no money was taken.</p>
+      <ol class="next">${S.send === 'them' ? `<li>${S.when === 'date' ? `We’ll email it to ${esc(S.to)} on ${nice(S.sendOn)}, in the morning.` : `We’ve emailed it to ${esc(S.to)} at ${esc(S.toEmail)}.`}</li><li>Your receipt, with a copy of the voucher, is on its way to ${esc(S.email)}.</li>`
+        : `<li>The voucher is on its way to ${esc(S.email)}, ready to forward or print.</li>`}<li>${esc(S.to)} enters the code ${esc(S.paid.code)} when they book online, or quotes it when they call.</li></ol></div>
+      <div class="gv-nav"><span></span><button type="button" class="btn btn-clay gv-again">Buy another voucher <span class="arrow">→</span></button></div></div></div>`;
+    $('.gv-again', root).onclick = () => { Object.assign(S, { paid: null, step: 0, to: '', msg: '', occ: '', toEmail: '', sendOn: '', when: 'now', calM: '' }); draw(); top(); };
   }
 
   // ---- paying (Stripe test mode, like the booking checkout) ----

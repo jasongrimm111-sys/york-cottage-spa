@@ -1791,3 +1791,16 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 @media (max-width:560px){.gv-step .gv-stepper{margin:-6px -18px 18px;padding:0 8px 12px}}
 @media (max-width:560px){.gv-step .gv-stepper{flex-wrap:nowrap;gap:2px}.gv-stepper li + li::before{width:8px;margin-right:2px}.gv-stepper button{font-size:12.5px;gap:5px;padding:6px 4px 6px 2px}.gv-stepper i{width:20px;height:20px;font-size:11px}}
 @media (min-width:901px){.gv-grid{gap:36px}.gv-stick{max-width:500px;margin-left:0}.gv-val{font-size:54px}.gv-top i{font-size:21px}.gv-who{font-size:20px}.gv-msg{font-size:17px}.gv-lotus{width:270px}}   /* a bigger voucher, next to the steps (user 2026-11-30) */
+.gv-tot{display:flex;align-items:baseline;gap:10px}.gv-tot small{display:inline;text-align:left}   /* "Gift voucher £100" on one line (user 2026-11-30) */
+/* step 4: check and pay, in the panel (user 2026-11-30) */
+.gv-sum{list-style:none;padding:0;margin:0 0 18px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.gv-sum li{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:baseline;padding:11px 16px;border-bottom:1px solid var(--line);font-size:15px}
+.gv-sum li:last-child{border-bottom:0}
+.gv-sum li:first-child{background:var(--paper)}.gv-sum li:first-child b{font-family:var(--serif);font-size:26px;font-weight:500}
+.gv-sum span{color:var(--muted);font-size:13px}.gv-sum b{font-weight:600;overflow-wrap:anywhere}
+.gv-chg{border:0;background:none;font:inherit;font-size:13px;color:var(--clay);text-decoration:underline;cursor:pointer;padding:0}
+.gv-pay2 .stripe{margin-top:4px}
+.gv-done2{border-bottom:1px solid var(--line)}
+.gv-done2 h3{font-size:30px;margin:14px 0 4px}.gv-done2 .next{margin-top:16px}
+.gv-go:disabled{opacity:.8;cursor:default}
+@media (max-width:560px){.gv-sum li{grid-template-columns:84px 1fr auto;padding:10px 12px;font-size:14px}}
