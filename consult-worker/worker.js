@@ -28,10 +28,10 @@ import E from '../engine.js';
 // ---- holds: holds/active.json in the data store ----
 const raw = async (env, path) => { const r = await fetch(`https://api.github.com/repos/${env.DATA_REPO}/contents/${path}`, { headers: GH(env) }); if (r.status === 404) return { data: null, sha: null }; if (!r.ok) throw new Error('read ' + path); const j = await r.json(); return { data: JSON.parse(decodeURIComponent(escape(atob(j.content.replace(/\s/g, ''))))), sha: j.sha }; };
 // what the public /holds list shows: no id (the id is what lets a guest release or use their hold), just a tag
-const publicHold = h => { const v = holdView(h); delete v.id; return v; };
+const publicHold = h => { const v = holdView(h); delete v.id; delete v.price; return v; };
 const monthsOf = (date, nights) => [...new Set([0, nights || 0, 31].map(n => E.addD(date, n).slice(0, 7)))];
 const live = list => (list || []).filter(h => new Date(h.expires).getTime() > Date.now());
-const holdView = h => ({ id: h.id, pub: h.pub || null, product: h.product, date: h.date, nights: h.nights || 0, sessionId: h.sessionId || null, guests: h.guests, rooms: h.rooms || [], items: (h.items || []).map(i => ({ key: i.key, date: i.date, start: i.start, min: i.min, buffer: i.buffer, staff: i.staff, troom: i.troom, tid: i.tid, guest: i.guest })), food: h.food || null, status: 'hold', expires: h.expires });
+const holdView = h => ({ id: h.id, pub: h.pub || null, product: h.product, date: h.date, nights: h.nights || 0, sessionId: h.sessionId || null, guests: h.guests, rooms: h.rooms || [], items: (h.items || []).map(i => ({ key: i.key, date: i.date, start: i.start, min: i.min, buffer: i.buffer, staff: i.staff, troom: i.troom, tid: i.tid, guest: i.guest })), food: h.food || null, status: 'hold', expires: h.expires, ...(h.price ? { price: h.price } : {}) });
 // ---- gift vouchers: vouchers.json in the data store ----
 const VCODE = /^[A-Z0-9][A-Z0-9-]{3,30}$/;
 const todayUK = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(new Date());
@@ -122,7 +122,7 @@ async function takeHold(env, b, release, voucher) {
       const moved = plan.ok && plan.items.some(i => b.times && b.times[i.key] && (b.times[i.key].start !== i.start || (b.times[i.key].date || b.date) !== (i.date || b.date)));
       if (why || !ses.ok || roomsTaken || !plan.ok || moved) return { ok: false, gone: true, why: why || (!ses.ok ? ses.why : roomsTaken ? 'A room you chose has just been booked' : 'Someone has just booked one of your treatment times') };
       const mins = +((cfg.rules || {}).holdMinutes) || 30;
-      var hold = holdView({ ...b, id: 'H-' + rid(8), pub: rid(10), items: plan.items, expires: new Date(Date.now() + mins * 60000).toISOString() });
+      var hold = holdView({ ...b, id: 'H-' + rid(8), pub: rid(10), items: plan.items, expires: new Date(Date.now() + mins * 60000).toISOString(), price: { exclusive: !!b.exclusive, breakfast: !!b.breakfast, blueLight: !!b.blueLight, guestList: b.guestList } });
       if (voucher) hold.voucher = { code: voucher.code, amount: voucher.amount };
       list = list.concat(hold);
     }
@@ -139,7 +139,86 @@ async function file(env, path, rec, message) {
   return r.ok;
 }
 
-export { bookingView };   // for previews of the manage page (2026-11-28)
+
+// ---- paying for a booking (2026-11-30) ----
+// /pay-start works the price out here, from the private settings and the hold (never from the page), checks it matches what the
+// guest was shown, and starts a Stripe payment for today's amount. /pay-done checks with Stripe that it was paid, then files the
+// booking in web/inbox/, where the booking job adds it, emails the confirmation and tells the booking sites.
+const stripeApi = async (env, method, p, form) => { const r = await fetch('https://api.stripe.com/v1/' + p, { method, headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form ? new URLSearchParams(form).toString() : undefined });
+  const j = await r.json(); if (!r.ok) throw new Error('Stripe: ' + ((j.error || {}).message || r.status)); return j; };
+const r2 = x => Math.round(x * 100) / 100;
+// the price, today's amount and each guest's share, the same rules as the website shows them
+function serverPrice(cfg, b, opts) {
+  const today = todayUK(), q = E.quote(cfg, b, today); if (!q) return null;
+  const p = cfg.products[b.product] || {};
+  const voucher = opts.voucher ? r2(Math.min(opts.voucher, q.total)) : 0;
+  let now = q.deposit, bal = q.balance; const vNow = Math.min(voucher, now); now = r2(now - vNow); bal = r2(bal - (voucher - vNow));
+  let shares = null;
+  const sc = ((cfg.payments || {}).split) || { on: true, minGuests: 2, payWithinHours: 48 }, hrs = +sc.payWithinHours || 48;
+  if (opts.split && now > 0 && sc.on !== false && b.guests >= (+sc.minGuests || 2) && (Date.parse(b.date + 'T00:00:00Z') - Date.now()) / 3600e3 > hrs) {
+    // each guest: their own treatments (after the head spa offer, unless a code is used) plus an equal part of everything else
+    const own = Array.from({ length: b.guests }, () => 0), headOff = ((cfg.rules || {}).headSpaOff || 0) / 100;
+    E.extraCharges(cfg, b).forEach(c => { const t = E.tr(cfg, c.tid) || {}; own[c.guest] = (own[c.guest] || 0) + c.price - (t.head && p.kind !== 'treat' && !b.promo ? c.price * headOff : 0); });
+    const ownR = own.map(r2), ownT = ownR.reduce((a, x) => a + x, 0), pool = Math.max(0, q.total - ownT), cost = ownR.map(x => pool / b.guests + x), all = cost.reduce((a, x) => a + x, 0) || 1;
+    shares = cost.map(c => Math.floor(now * c / all * 100) / 100); shares[0] = r2(now - shares.slice(1).reduce((a, x) => a + x, 0));
+  }
+  return { quote: q, total: q.total, now, bal, voucher, shares, payNow: shares ? shares[0] : now, splitHrs: hrs };
+}
+async function payStart(env, body) {
+  if (!env.STRIPE_SECRET_KEY) return { status: 503, error: 'Card payments aren’t switched on yet' };
+  const holdId = clean(body.hold, 12); if (!/^H-[A-Z0-9]{8}$/.test(holdId)) return { status: 400, error: 'Bad request' };
+  const c = body.customer || {}, cust = { first: clean(c.first, 60), last: clean(c.last, 60), email: clean(c.email, 120).toLowerCase(), phone: clean(c.phone, 40) };
+  if (!cust.first || !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(cust.email)) return { status: 400, error: 'Please check your name and email' };
+  const [{ data: cfg }, hs] = await Promise.all([raw(env, 'config.json'), raw(env, 'holds/active.json')]);
+  E.migrate(cfg);
+  const h = live(hs.data).find(x => x.id === holdId);
+  if (!h || !h.price) return { status: 409, gone: true, error: 'Your times are no longer held. Please choose them again; nothing has been charged.' };
+  const names = (Array.isArray(body.names) ? body.names : []).slice(0, h.guests).map(n => clean(n, 80));
+  const b = { product: h.product, date: h.date, nights: h.nights || 0, sessionId: h.sessionId || null, guests: h.guests, rooms: h.rooms || [], items: h.items || [],
+    exclusive: !!h.price.exclusive, breakfast: !!h.price.breakfast, blueLight: !!h.price.blueLight,
+    guestList: (h.price.guestList || []).map((g, i) => ({ ...g, name: names[i] || (i ? '' : (cust.first + ' ' + cust.last).trim()) })) };
+  // a discount code is checked here against the private list
+  const code = clean(body.promo, 40).toUpperCase();
+  if (code) { const pr = (cfg.promos || []).find(x => String(x.code || '').trim().toUpperCase() === code); const why = E.promoCheck(cfg, pr, b, todayUK());
+    if (why) return { status: 409, error: why + '. Please remove it and try again.' };
+    b.promo = { code: pr.code, type: pr.type, value: pr.value, on: pr.on || 'base' }; }
+  const pv = serverPrice(cfg, b, { voucher: h.voucher && !h.voucher.done ? h.voucher.amount : 0, split: !!(body.split && body.split.on) });
+  if (!pv) return { status: 400, error: 'Bad request' };
+  const ex = body.expect || {};
+  if (Math.abs((+ex.total || 0) - pv.total) > 0.01 || Math.abs((+ex.now || 0) - pv.payNow) > 0.01) return { status: 409, priceChanged: true, total: pv.total, now: pv.payNow, error: `The price is £${pv.total.toFixed(2)} and today’s payment £${pv.payNow.toFixed(2)}. Please check your booking and try again; nothing has been charged.` };
+  const ref = 'YC-' + rid(6), test = env.STRIPE_SECRET_KEY.startsWith('sk_test_');
+  const splitList = pv.shares ? pv.shares.map((a, i) => ({ guest: i, name: b.guestList[i].name || 'Guest ' + (i + 1), email: i ? clean(((body.split || {}).emails || {})[i], 120).toLowerCase() : cust.email, amount: a, paid: i === 0 })) : null;
+  if (splitList && splitList.slice(1).some(x => !/^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(x.email))) return { status: 400, error: 'Please add an email address for everyone sharing the bill' };
+  const draft = { ref, at: new Date().toISOString(), hold: holdId, test, booking: b, customer: cust, contact: clean(body.contact, 10) || 'email', notes: clean(body.notes, 1000), quote: pv.quote, total: pv.total, now: pv.now, payNow: pv.payNow, balance: pv.bal,
+    voucher: h.voucher && pv.voucher ? { code: h.voucher.code, amount: pv.voucher } : null, split: splitList, splitDue: splitList ? new Date(Date.now() + pv.splitHrs * 3600e3).toISOString() : null };
+  if (pv.payNow <= 0) { draft.payment = null; if (!(await file(env, 'web/inbox/' + ref + '.json', draft, 'Website booking ' + ref + ' (nothing to pay today)'))) return { status: 502, error: 'We couldn’t save your booking just now. Nothing has been charged; please try again.' };
+    if (draft.voucher) await redeem(env, holdId, ref).catch(() => {}); return { ok: true, ref, done: true }; }
+  const pi = await stripeApi(env, 'POST', 'payment_intents', { amount: String(Math.round(pv.payNow * 100)), currency: 'gbp', 'automatic_payment_methods[enabled]': 'true', description: `${(cfg.products[b.product] || {}).name || 'Booking'} · ${ref}`,
+    'metadata[ref]': ref, 'metadata[hold]': holdId, 'metadata[kind]': 'booking', ...(cust.email ? { receipt_email: cust.email } : {}) });
+  draft.pi = pi.id;
+  if (!(await file(env, 'web/pending/' + ref + '.json', draft, 'Website booking ' + ref + ' waiting for payment'))) { await stripeApi(env, 'POST', 'payment_intents/' + pi.id + '/cancel').catch(() => {}); return { status: 502, error: 'We couldn’t start the payment just now. Nothing has been charged; please try again.' }; }
+  return { ok: true, ref, clientSecret: pi.client_secret, amount: pv.payNow, test };
+}
+async function payDone(env, body) {
+  const ref = clean(body.ref, 12).toUpperCase(), piId = clean(body.pi, 60);
+  if (!/^YC-[A-Z0-9]{6}$/.test(ref) || !/^pi_[A-Za-z0-9]+$/.test(piId)) return { status: 400, error: 'Bad request' };
+  const done = await raw(env, 'web/done/' + ref + '.json').catch(() => ({ data: null }));
+  if (done.data) return { ok: true, ref };   // already filed
+  const pi = await stripeApi(env, 'GET', 'payment_intents/' + piId);
+  if ((pi.metadata || {}).ref !== ref) return { status: 400, error: 'Bad request' };
+  if (!['succeeded', 'processing'].includes(pi.status)) return { status: 402, error: pi.status === 'requires_payment_method' ? 'The payment didn’t go through. Please try again or use another way to pay.' : 'The payment isn’t finished yet.' };
+  const { data: draft } = await raw(env, 'web/pending/' + ref + '.json');
+  if (!draft) return { status: 404, error: 'We can’t find that booking. Please contact us: your payment is safe.' };
+  const method = ((pi.payment_method_types || [])[0]) || 'card';
+  const rec = { ...draft, payment: { pi: pi.id, amount: pi.amount / 100, status: pi.status, method } };
+  if (!(await file(env, 'web/inbox/' + ref + '.json', rec, 'Website booking ' + ref + ' paid'))) {
+    const again = await raw(env, 'web/inbox/' + ref + '.json').catch(() => ({ data: null })); if (!again.data) return { status: 502, error: 'Your payment went through, but we couldn’t save the booking just now. Please try again in a moment.' }; }
+  await file(env, 'web/done/' + ref + '.json', { at: new Date().toISOString(), pi: pi.id }, 'Website booking ' + ref + ' done').catch(() => {});
+  if (draft.voucher) await redeem(env, draft.hold, ref).catch(() => {});
+  return { ok: true, ref };
+}
+
+export { bookingView, serverPrice };   // for previews of the manage page (2026-11-28)
 export default {
   async fetch(request, env) {
     const url = new URL(request.url), origin = request.headers.get('Origin') || '';
@@ -193,12 +272,16 @@ export default {
     if (request.method !== 'POST') return out({ error: 'Not allowed' }, 405);
     // per-visitor limits, so a script can't flood the data store or hold every slot (pen test 2026-11-28)
     const ip = request.headers.get('CF-Connecting-IP') || 'x';
-    const LIMIT = { '/hold': 20, '/release': 30, '/redeem': 10, '/contact': 6, '/booking-request': 6, '/treatments': 6, '/reply': 15, '/unsubscribe': 10, '/': 40 };
+    const LIMIT = { '/pay-start': 12, '/pay-done': 30, '/hold': 20, '/release': 30, '/redeem': 10, '/contact': 6, '/booking-request': 6, '/treatments': 6, '/reply': 15, '/unsubscribe': 10, '/': 40 };
     if (LIMIT[url.pathname] && tooMany(url.pathname + ip, LIMIT[url.pathname])) return out({ error: 'Too many tries. Please wait 10 minutes and try again.' }, 429);
     const text = await request.text();
     if (text.length > 40000) return out({ error: 'Too large' }, 413);
     let body; try { body = JSON.parse(text); } catch { return out({ error: 'Bad request' }, 400); }
 
+    if (url.pathname === '/pay-start' || url.pathname === '/pay-done') {
+      try { const r = await (url.pathname === '/pay-start' ? payStart : payDone)(env, body); const { status, ...o } = r; return out(o, status || 200); }
+      catch (e) { return out({ error: 'Something went wrong starting the payment. Nothing has been charged; please try again.' }, 502); }
+    }
     if (url.pathname === '/hold' || url.pathname === '/release') {
       try {
         if (url.pathname === '/release') return out(await takeHold(env, null, clean(body.hold, 12)));
@@ -206,7 +289,8 @@ export default {
         if (!b.product || !/^\d{4}-\d{2}-\d{2}$/.test(b.date || '') || !(b.guests >= 1 && b.guests <= 30) || !((+b.nights || 0) >= 0 && (+b.nights || 0) <= 14)) return out({ error: 'Bad request' }, 400);
         // names and notes are never kept in a hold; only what's needed to keep the times
         const bk = { product: clean(b.product, 20), date: b.date, nights: +b.nights || 0, sessionId: b.sessionId ? clean(b.sessionId, 30) : null, guests: +b.guests, blueLight: !!b.blueLight, rooms: (b.rooms || []).map(r => clean(r, 20)).slice(0, 12), times: Object.fromEntries(Object.entries(b.times && typeof b.times === 'object' ? b.times : {}).slice(0, 80).filter(([, v]) => v && /^\d\d:\d\d$/.test(v.start || '') && (!v.date || /^\d{4}-\d\d-\d\d$/.test(v.date))).map(([k, v]) => [clean(k, 40), { start: v.start, ...(v.date ? { date: v.date } : {}) }])), pairs: Object.fromEntries(Object.entries(b.pairs || {}).slice(0, 30).map(([k, v]) => [clean(k, 20), clean(v, 20)])),
-          guestList: (b.guestList || []).slice(0, 30).map(g => ({ included: g.included ? clean(g.included, 40) : null, food: g.food ? clean(g.food, 40) : null, extras: (g.extras || []).slice(0, 6).map(x => clean(x, 40)) })) };
+          guestList: (b.guestList || []).slice(0, 30).map(g => ({ included: g.included ? clean(g.included, 40) : null, food: g.food ? clean(g.food, 40) : null, extras: (g.extras || []).slice(0, 6).map(x => clean(x, 40)) })),
+          exclusive: !!b.exclusive, breakfast: !!b.breakfast, times: b.times && typeof b.times === 'object' ? b.times : {}, pairs: b.pairs && typeof b.pairs === 'object' ? b.pairs : {} };
         const vcode = body.voucher ? clean(body.voucher.code, 32).toUpperCase() : '';
         const vc = vcode && VCODE.test(vcode) && +body.voucher.amount > 0 ? { code: vcode, amount: Math.round(+body.voucher.amount * 100) / 100 } : null;
         const r = await takeHold(env, bk, body.release ? clean(body.release, 12) : null, vc);

@@ -359,6 +359,7 @@
     { const nw = stepsEl.querySelector('.now'); if (nw && stepsEl.scrollWidth > stepsEl.clientWidth) requestAnimationFrame(() => { const r = nw.getBoundingClientRect(), b = stepsEl.getBoundingClientRect(); stepsEl.scrollLeft += r.left - b.left - (b.width - r.width) / 2; }); }
     const bar = S.step > 0 && !S.ref ? selBar() : '';
     body.innerHTML = bar + (S.ref ? doneView() : [chooseView, guestView, dateView, roomsView, treatView, detailView, payView][S.step]());
+    if (!S.ref && S.step === LAST) mountPay();
     body.querySelectorAll('.sel-bar [data-goto]').forEach(b => b.onclick = () => { S.step = +b.dataset.goto; draw(); });
     body.querySelectorAll('[data-gostep]').forEach(b => b.onclick = () => { S.step = +b.dataset.gostep; draw(); });
     navView(); sideView(); sideWire(); wire(); save();
@@ -715,10 +716,10 @@
         : S.p === 'house' ? `<div class="notice"><b>Paying in full today</b> because your stay is within 6 weeks. We’ll email you a secure link before your stay to add a card for the £500 damage hold.</div>` : ''}
       </div>
       ${!pr.now ? `<div class="notice vc-covers"><b>Nothing to pay today.</b> Your gift voucher covers ${pr.bal ? 'today’s deposit' : 'the full price'}${pr.voucherLeft > 0 ? `, and ${gbp(pr.voucherLeft)} stays on it for next time` : ''}.${pr.bal ? ` The balance of ${gbp(pr.bal)} is due by ${nice(pr.balDue, { year:'numeric' })}.` : ''}</div>` : `<div class="stripe">
-        <div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
+        <div class="stripe-top">${!livePay() || payTest() ? '<span class="stripe-test">Test mode</span>' : '<span></span>'}<span>Powered by <b>stripe</b></span></div>
         <!-- CONNECT: replace this mock with the real Stripe Payment Element (stripe.elements({ clientSecret }).create('payment')).
              Card details then go straight to Stripe and never touch this page. Klarna, PayPal, Apple Pay and Google Pay are turned on in the Stripe dashboard (see paymethods.js). -->
-        ${window.YCPay ? YCPay.tabs(S.pm = YCPay.ok(S.pm)) + YCPay.panel(S.pm, payNow(pr)) : ''}
+        ${livePay() ? `<div id="pe" class="pe-box"><p class="k-small">Loading the secure payment form…</p></div>${payTest() ? '<p class="k-small pe-test">Test mode: use card 4242 4242 4242 4242 with any future date and any 3 digits. No money is taken.</p>' : ''}` : window.YCPay ? YCPay.tabs(S.pm = YCPay.ok(S.pm)) + YCPay.panel(S.pm, payNow(pr)) : ''}
         <div class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Payments are encrypted and processed securely by Stripe.</div>
       </div>`}</div>
 `;
@@ -752,6 +753,71 @@
     const pool = Math.max(0, pr.total - ownT), cost = own.map(x => pool / n + x), all = cost.reduce((a, x) => a + x, 0) || 1;
     const sh = cost.map(c => Math.floor(pr.now * c / all * 100) / 100); sh[0] = r2p(pr.now - sh.slice(1).reduce((a, x) => a + x, 0)); return sh; };
   const payNow = pr => splitting(pr) ? shares(pr)[0] : pr.now;
+  // real payments (2026-11-30): Stripe's own payment form, when the booking server and a Stripe key are set up. Card details go
+  // straight to Stripe. The server works the price out itself and only then takes the payment.
+  const LP = { stripe: null, elements: null, pe: null, key: '', load: null };
+  const livePay = () => !!(L.cfg && ((L.cfg.payments || {}).stripePk) && (L.cfg.consult || {}).endpoint);
+  const payTest = () => /^pk_test_/.test(((L.cfg || {}).payments || {}).stripePk || '');
+  const stripeReady = () => window.Stripe ? Promise.resolve() : LP.load || (LP.load = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://js.stripe.com/v3/'; sc.onload = res; sc.onerror = () => { LP.load = null; rej(new Error('Stripe')); }; document.head.appendChild(sc); }));
+  async function mountPay(){
+    const box = $('#pe', body); if (!box || !livePay()) return;
+    const pr = price(), amt = pr ? Math.round(payNow(pr) * 100) : 0; if (amt <= 0) return;
+    try { await stripeReady(); } catch (e) { box.innerHTML = '<p class="k-small">We couldn’t load the secure payment form. Please check your connection and try again.</p>'; return; }
+    const pk = L.cfg.payments.stripePk;
+    if (!LP.stripe || LP.key !== pk) { LP.stripe = window.Stripe(pk); LP.key = pk; LP.elements = null; }
+    if (!LP.elements) {
+      LP.elements = LP.stripe.elements({ mode: 'payment', amount: amt, currency: 'gbp', fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap' }],
+        appearance: { theme: 'stripe', variables: { colorPrimary: '#2f3b32', colorText: '#23281f', fontFamily: 'Manrope, system-ui, sans-serif', borderRadius: '10px' } } });
+      LP.pe = LP.elements.create('payment', { layout: { type: 'tabs' }, defaultValues: { billingDetails: { name: [S.d.first, S.d.last].filter(Boolean).join(' '), email: S.d.email || '' } } });
+    } else LP.elements.update({ amount: amt });
+    if (!$('#pe', body)) return;   // redrawn while Stripe was loading
+    try { LP.pe.unmount(); } catch (e) {}
+    $('#pe', body).innerHTML = ''; LP.pe.mount('#pe');
+  }
+  // after paying: the same confirmation as before, with the booking's real reference
+  function finishBooked(ref, pr, pi){
+    const sp = pr && splitting(pr) ? shares(pr) : null;
+    S.paid = pr ? { splitDue: sp ? new Date(Date.now() + splitHrs() * 3600e3).toISOString() : null, split: sp ? sp.map((a, i) => ({ guest: i, name: gName(i), email: i ? (S.split.emails[i] || '').trim() : S.d.email, amount: a, paid: i === 0 })) : null,
+      method: pi ? (((pi.payment_method_types || [])[0]) || 'card') : 'voucher', amount: sp ? sp[0] : pr.now, id: pi ? pi.id : '', live: true, voucher: pr.voucher ? { code: S.voucher.code, amount: pr.voucher, left: pr.voucherLeft } : null } : null;
+    S.pendingRef = null; S.paying = false; S.ref = ref; lastBooking(); draw();
+  }
+  async function livePayNow(){
+    const ep = L.cfg.consult.endpoint.replace(/\/$/, ''), pr = price(), amt = payNow(pr);
+    const fail = t => { S.paying = false; navView(); const m = $('.bk-msg', nav); if (m) m.textContent = t; };
+    S.paying = true; navView();
+    try {
+      if (amt > 0) { if (!LP.elements) return fail('The payment form is still loading. Please try again in a moment.'); const { error } = await LP.elements.submit(); if (error) return fail(error.message || 'Please check your payment details'); }
+      const sp = splitting(pr);
+      const r = await fetch(ep + '/pay-start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ hold: S.hold,
+        customer: { first: S.d.first, last: S.d.last, email: S.d.email, phone: [S.d.dial, S.d.phone].filter(Boolean).join(' ') }, names: Array.from({ length: S.guests }, (_, i) => (S.names || [])[i] || ''),
+        promo: S.promo ? S.promo.code : '', split: sp ? { on: true, emails: S.split.emails } : null, expect: { total: pr.total, now: amt }, contact: S.notify || 'email', notes: S.d.notes || '' }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.ok) {
+        if (j.gone) { await loadLive(); resetAfter(); S.step = DATE; S.holdOK = false; S.paying = false; S.goneMsg = j.error; draw(); return; }
+        return fail(j.error || 'We couldn’t start the payment. Nothing has been charged; please try again.');
+      }
+      if (j.done) return finishBooked(j.ref, pr, null);
+      S.pendingRef = j.ref; save();   // PayPal, Klarna and banks leave the page and come back to it
+      const back = location.href.split('#')[0].split('?')[0] + '?paid=' + encodeURIComponent(j.ref);
+      const res = await LP.stripe.confirmPayment({ elements: LP.elements, clientSecret: j.clientSecret, redirect: 'if_required',
+        confirmParams: { return_url: back, payment_method_data: { billing_details: { name: [S.d.first, S.d.last].filter(Boolean).join(' '), email: S.d.email, phone: [S.d.dial, S.d.phone].filter(Boolean).join(' ') || undefined } } } });
+      if (res.error) return fail(res.error.message || 'The payment didn’t go through. Nothing has been charged; please try again.');
+      const d = await fetch(ep + '/pay-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: j.ref, pi: res.paymentIntent.id }) }).then(x => x.json()).catch(() => ({}));
+      if (!d.ok) { finishBooked(j.ref, pr, res.paymentIntent); return; }   // paid: the booking job also picks it up from Stripe within a few minutes
+      finishBooked(j.ref, pr, res.paymentIntent);
+    } catch (e) { fail('Something went wrong. Nothing has been charged; please try again.'); }
+  }
+  // coming back from PayPal, Klarna or a bank
+  async function paidReturn(){
+    const q = new URLSearchParams(location.search), ref = q.get('paid'), pi = q.get('payment_intent'); if (!ref || !pi) return false;
+    history.replaceState(null, '', location.pathname);
+    if (!restore() || S.pendingRef !== ref) return false;
+    open(S.p); S.paying = true; navView();
+    if (q.get('redirect_status') !== 'succeeded') { S.paying = false; navView(); const m = $('.bk-msg', nav); if (m) m.textContent = 'The payment didn’t go through. Nothing has been charged; please try again or choose another way to pay.'; return true; }
+    const ep = (L.cfg && (L.cfg.consult || {}).endpoint || '').replace(/\/$/, '');
+    await fetch(ep + '/pay-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref, pi }) }).catch(() => {});
+    finishBooked(ref, price(), { id: pi, payment_method_types: [] }); return true;
+  }
   function splitBox(pr){
     if (!canSplit(pr)) return splitGroup(pr) && splitSoon() ? `<p class="k-small sp-soon">Split the bill is offered for visits more than ${splitHrs()} hours away, so everyone has time to pay their share.</p>` : '';
     S.split = S.split || { on: false, emails: {} }; const sh = shares(pr), hrs = +splitCfg().payWithinHours || 48;
@@ -880,7 +946,7 @@
   function navView(){
     if (S.ref){ nav.innerHTML = '<span></span><button class="bk-close">Close</button>'; $('.bk-close', nav).onclick = close; return; }
     const last = S.step === LAST, ask = S.p && P[S.p].kind === 'ask', pr = price();
-    const label = last ? (ask ? 'Send request' : !pr.now ? 'Confirm booking' : window.YCPay ? YCPay.button(YCPay.ok(S.pm), payNow(pr)).replace(/^Pay (£[\d,.]+)$/, splitting(pr) ? 'Pay my share, $1' : 'Pay $1') : `Pay ${gbp(pr.now)}`) : S.step === CHOICES && S.tg < S.guests - 1 ? `Next: ${esc(gName(S.tg + 1).split(' ')[0])}` : 'Continue';
+    const label = last ? (ask ? 'Send request' : !pr.now ? 'Confirm booking' : livePay() ? (splitting(pr) ? `Pay my share, ${gbp(payNow(pr))}` : `Pay ${gbp(payNow(pr))}`) : window.YCPay ? YCPay.button(YCPay.ok(S.pm), payNow(pr)).replace(/^Pay (£[\d,.]+)$/, splitting(pr) ? 'Pay my share, $1' : 'Pay $1') : `Pay ${gbp(pr.now)}`) : S.step === CHOICES && S.tg < S.guests - 1 ? `Next: ${esc(gName(S.tg + 1).split(' ')[0])}` : 'Continue';
     nav.innerHTML = `<span class="bk-msg"></span>${PAGE ? '' : '<button class="bk-close" title="Your choices are saved">Close</button>'}${S.step ? '<button class="back">← Back</button>' : ''}<button class="btn btn-solid go">${S.paying ? '<span class="spin"></span> ' + (S.pm === 'klarna' && !ask ? 'Opening Klarna…' : 'Processing…') : label + ' <span class="arrow">→</span>'}</button>`;
   }
 
@@ -1032,6 +1098,7 @@
       if (bad.length) { bad.forEach(i => { const f = $(`[data-fd="sp${i}"]`, body); if (f) f.classList.add('bad'); }); msg.textContent = 'Please add an email for each guest, so we can send their link'; const f0 = $('#bk_sp' + bad[0], body); if (f0) f0.focus(); return; } }
     if (P[S.p].kind !== 'ask' && !S.holdOK) { holdThenPay(); return; }
     S.holdOK = false;
+    if (livePay() && P[S.p].kind !== 'ask') { livePayNow(); return; }
     // CONNECT: create the booking (server) -> Stripe PaymentIntent -> stripe.confirmPayment(); show the confirmation on success.
     // Test mode: simulate a successful Stripe payment. No request is sent anywhere.
     { const pr = price(), sp = pr && splitting(pr) ? shares(pr) : null; S.paid = pr ? { splitDue: sp ? new Date(Date.now() + splitHrs() * 3600e3).toISOString() : null, split: sp ? sp.map((a, i) => ({ guest: i, name: gName(i), email: i ? (S.split.emails[i] || '').trim() : S.d.email, amount: a, paid: i === 0 })) : null, method: pr.now ? S.pm : 'voucher', amount: sp ? sp[0] : pr.now, id: 'pi_test_' + Math.random().toString(36).slice(2, 14), voucher: pr.voucher ? { code: S.voucher.code, amount: pr.voucher, left: pr.voucherLeft } : null } : null; }
@@ -1057,7 +1124,7 @@
     if (!ep) { S.holdOK = true; next(); return; }   // not switched on yet (test mode)
     S.paying = true; navView();
     try {
-      const b = { ...engineBooking(), rooms: P[S.p].rule ? [...new Set((S.roomOf || []).filter(Boolean))] : [] };
+      const b = { ...engineBooking(), breakfast: !!(S.bfast && P[S.p].bfast), rooms: P[S.p].rule ? [...new Set((S.roomOf || []).filter(Boolean))] : [] };
       b.guestList = b.guestList.map(g => ({ included: g.included, food: g.food, extras: g.extras }));
       const pv = price(), voucher = pv && pv.voucher ? { code: S.voucher.code, amount: pv.voucher } : null;
       const r = await fetch(ep.replace(/\/$/, '') + '/hold', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: b, release: S.hold || null, voucher }) });
@@ -1070,6 +1137,7 @@
     } catch (e) { S.paying = false; navView(); $('.bk-msg', nav).textContent = 'We couldn’t check availability just now. Please try again.'; }
   }
   loadLive();
+  setTimeout(() => { paidReturn().catch(() => {}); }, 900);
 
   if (PAGE) {
     const q = new URLSearchParams(location.search), k = q.get('b'), tr = q.get('tr'), pr = q.get('promo');
