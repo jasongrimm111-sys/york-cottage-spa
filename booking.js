@@ -39,6 +39,7 @@
       const v = Math.floor(Date.now() / 60000);
       const [c, b] = await Promise.all(['config.json', 'busy.json'].map(f => fetch(LIVE_URL + f + '?v=' + v, { cache: 'no-store' }).then(r => r.ok ? r.json() : null)));
       if (c) L.cfg = fill(c, JSON.parse(JSON.stringify(window.YC_DEFAULTS)));
+      if (c && window.YCPay) YCPay.config(L.cfg);   // the ways to pay switched on in the admin
       if (b) L.ix = YE.fromBusy(b);
       const ep = c && (c.consult || {}).endpoint;
       if (ep && L.ix) { try { const h = await (await fetch(ep.replace(/\/$/, '') + '/holds', { cache: 'no-store' })).json(); for (const x of (h.holds || [])) if (x.pub ? x.pub !== S.holdPub : x.id !== S.hold) YE.addToIndex(L.cfg, L.ix, x); } catch (e) {} }
@@ -695,7 +696,7 @@
     if (p.kind === 'ask') return `<h2>Send your <em>request</em></h2><p class="bk-sub">Check the details, then send. We’ll reply with availability and a price. Nothing is charged now.</p>${reviewList()}
       <div class="notice">${POLICY.ask}</div>`;
     return `<h2>Review &amp; <em>pay</em></h2><p class="bk-sub">Please check your booking in the summary before paying.</p><div class="pay-grid pay-two">
-      <div class="pay-col">${codeBox(pr)}${impact(pr)}
+      <div class="pay-col">${codeBox(pr)}${impact(pr)}${splitBox(pr)}
       ${pr.bal ? `<div class="notice"><b>Paying ${gbp(pr.now)} today</b> (50% deposit). The balance of ${gbp(pr.bal)} is due by ${nice(pr.balDue, { year:'numeric' })}. We’ll email you a secure link before your stay to add a card for the £500 damage hold.</div>`
         : S.p === 'house' ? `<div class="notice"><b>Paying in full today</b> because your stay is within 6 weeks. We’ll email you a secure link before your stay to add a card for the £500 damage hold.</div>` : ''}
       </div>
@@ -703,7 +704,7 @@
         <div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
         <!-- CONNECT: replace this mock with the real Stripe Payment Element (stripe.elements({ clientSecret }).create('payment')).
              Card details then go straight to Stripe and never touch this page. Klarna, PayPal, Apple Pay and Google Pay are turned on in the Stripe dashboard (see paymethods.js). -->
-        ${window.YCPay ? YCPay.tabs(S.pm) + YCPay.panel(S.pm, pr.now) : ''}
+        ${window.YCPay ? YCPay.tabs(S.pm = YCPay.ok(S.pm)) + YCPay.panel(S.pm, payNow(pr)) : ''}
         <div class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Payments are encrypted and processed securely by Stripe.</div>
       </div>`}</div>
 `;
@@ -718,9 +719,28 @@
     if (off > 0.004) rows.push(['Total', pr.total, 'tot']);
     if (pr.voucher) rows.push([`Gift voucher ${esc(S.voucher.code)}`, -pr.voucher]);
     return `<div class="dc-impact"><ul>${rows.map(([l, v, c]) => `<li class="${c || (v < 0 ? 'neg' : '')}"><span>${l}</span><b>${v < 0 ? '−' : ''}${gbp(Math.abs(v))}</b></li>`).join('')}
-      <li class="now"><span>To pay today</span><b>${gbp(pr.now)}</b></li></ul>${pr.bal ? `<p class="k-small">Then ${gbp(pr.bal)} by ${nice(pr.balDue, { year:'numeric' })}.</p>` : ''}${pr.voucherLeft > 0 ? `<p class="k-small">${gbp(pr.voucherLeft)} stays on your gift voucher for next time.</p>` : ''}</div>`;
+      ${splitting(pr) ? `<li><span>To pay today, between ${S.guests}</span><b>${gbp(pr.now)}</b></li><li class="now"><span>Your share now</span><b>${gbp(payNow(pr))}</b></li>` : `<li class="now"><span>To pay today</span><b>${gbp(pr.now)}</b></li>`}</ul>${pr.bal ? `<p class="k-small">Then ${gbp(pr.bal)} by ${nice(pr.balDue, { year:'numeric' })}.</p>` : ''}${pr.voucherLeft > 0 ? `<p class="k-small">${gbp(pr.voucherLeft)} stays on your gift voucher for next time.</p>` : ''}</div>`;
   }
   const r2p = x => Math.round(x * 100) / 100;
+  // split the bill: offered for groups when it's switched on in the admin (Settings → Payments)
+  const splitCfg = () => ((L.cfg || {}).payments || {}).split || { on: true, minGuests: 2, payWithinHours: 48 };
+  const canSplit = pr => !!pr && pr.now > 0 && P[S.p].kind !== 'ask' && splitCfg().on !== false && S.guests >= (+splitCfg().minGuests || 2);
+  const splitting = pr => canSplit(pr) && S.split && S.split.on;
+  // equal shares of today's amount; the lead guest's share takes the odd pennies
+  // what each guest's own treatments cost (their extras, after the head spa offer)
+  const ownTreat = i => (S.adds[i] || []).reduce((a, id) => { const t = TRi[id] || {}, c = chargeOf(i, id), p = c ? c.price : (t.price || 0); return a + p - (t.head && !P[S.p].only && !S.promo ? p * HEAD_OFF : 0); }, 0);
+  // each guest: their own treatments plus an equal part of everything else; then today's amount is shared in the same proportions
+  const shares = pr => { const n = S.guests, own = Array.from({ length: n }, (_, i) => r2p(ownTreat(i))), ownT = own.reduce((a, x) => a + x, 0);
+    const pool = Math.max(0, pr.total - ownT), cost = own.map(x => pool / n + x), all = cost.reduce((a, x) => a + x, 0) || 1;
+    const sh = cost.map(c => Math.floor(pr.now * c / all * 100) / 100); sh[0] = r2p(pr.now - sh.slice(1).reduce((a, x) => a + x, 0)); return sh; };
+  const payNow = pr => splitting(pr) ? shares(pr)[0] : pr.now;
+  function splitBox(pr){
+    if (!canSplit(pr)) return '';
+    S.split = S.split || { on: false, emails: {} }; const sh = shares(pr), hrs = +splitCfg().payWithinHours || 48;
+    return `<div class="bsplit"><div class="split-h"><b>Who’s paying?</b><div class="split-opts">${[[false, 'I’ll pay for everyone'], [true, 'Split the bill']].map(([on, t]) => `<button type="button" class="${!!S.split.on === on ? 'sel' : ''}" data-split="${on ? 1 : 0}">${t}</button>`).join('')}</div></div>
+      ${S.split.on ? `<p class="k-small">You pay your share now and the booking is confirmed. Everyone else gets their own secure link to pay theirs within ${hrs} hours. Each person pays for their own treatments, and the rest is shared equally. If a share isn’t paid by then, we’ll ask you to pay the rest.${pr.bal ? ' The balance later is paid by you.' : ''}${S.p === 'house' ? ' The £500 damage hold stays with you as the lead guest: it’s placed on your card only, never split.' : ''}</p>
+        <ul class="split-list">${sh.map((a, i) => `<li><span class="sp-n"><b>${esc(gName(i))}</b><small>${[i ? '' : 'You, paying now', ownTreat(i) > 0 ? 'includes their treatments' : ''].filter(Boolean).join(' · ')}</small></span>${i ? `<span class="bk-field sp-e" data-fd="sp${i}"><input id="bk_sp${i}" type="email" placeholder="Their email" value="${esc(S.split.emails[i] || '')}" autocomplete="off"><span class="err">Please add their email</span></span>` : '<span></span>'}<b class="sp-a">${gbp(a)}</b></li>`).join('')}</ul>` : ''}</div>`;
+  }
   // on the payment step, just what was applied (changed on the step before)
   function applied(pr){
     const bits = [S.promo && !pr.codeBeaten && `discount code <b>${esc(S.promo.code)}</b>`, S.voucher && pr.voucher && `gift voucher <b>${esc(S.voucher.code)}</b> (−${gbp(pr.voucher)})`].filter(Boolean);
@@ -770,7 +790,7 @@
     r.sub ? `<li class="cf-sub">${esc(r.sub)}</li>` : r.t ? `<li class="cf-t"><span>${esc(r.t)}</span><b>${esc(r.v)}</b></li>` : r.note ? `<li class="cf-note">${r.html ? r.note : esc(r.note)}</li>`
       : `<li class="${r.big ? 'cf-big' : ''}"><span>${esc(r.l)}</span><b>${r.html ? r.v : esc(r.v)}</b></li>`).join('')}</ul></section>`;
   // the booking just made, read-only, for the demo video and anything that shows its confirmation email (2026-11-28)
-  function lastBooking(){ try { const pr = price(); window.YCLastBooking = Object.freeze({ ...engineBooking(), items: (S.plan || []).slice(), ref: S.ref, nights: P[S.p].rule ? S.nights : 0, customer: { first: S.d.first, last: S.d.last, email: S.d.email, phone: S.d.phone }, total: pr ? pr.total : 0, paid: pr ? pr.now : 0, balance: pr ? pr.bal : 0, balanceDue: pr && pr.balDue ? iso(pr.balDue) : null }); } catch (e) {} }
+  function lastBooking(){ try { const pr = price(); window.YCLastBooking = Object.freeze({ ...engineBooking(), split: S.paid && S.paid.split ? S.paid.split : null, items: (S.plan || []).slice(), ref: S.ref, nights: P[S.p].rule ? S.nights : 0, customer: { first: S.d.first, last: S.d.last, email: S.d.email, phone: S.d.phone }, total: pr ? pr.total : 0, paid: pr ? pr.now : 0, balance: pr ? pr.bal : 0, balanceDue: pr && pr.balDue ? iso(pr.balDue) : null }); } catch (e) {} }
   function doneView(){
     const p = P[S.p], ask = p.kind === 'ask', pr = price(), stay = !!p.rule;
     const paidLine = S.paid && S.paid.voucher ? `${gbp(S.paid.voucher.amount)} from gift voucher ${esc(S.paid.voucher.code)}${S.paid.voucher.left > 0 ? ` (${gbp(S.paid.voucher.left)} left on it)` : ''}` : '';
@@ -784,7 +804,9 @@
       exclOn() && { l: 'Just for you', v: 'No other spa guests' },
       pr && { l: 'Total', v: gbp(pr.total), big: true },
       paidLine && { l: 'Gift voucher', v: paidLine, html: true },
-      paid && { l: 'Paid today', v: paid, big: true },
+      paid && { l: S.paid.split ? 'You paid today' : 'Paid today', v: paid, big: true },
+      // split the bill: each other guest's share and that their link is on its way (CONNECT: the receiver emails each one a payment link)
+      ...(S.paid && S.paid.split ? S.paid.split.slice(1).map(x => ({ l: x.name, v: `${gbp(x.amount)} · payment link sent to ${esc(x.email)}`, html: true })) : []),
       pr && pr.bal > 0 && { l: 'Still to pay', v: `${gbp(pr.bal)} by ${nice(pr.balDue, { year: 'numeric' })}` }].filter(Boolean);
     // your stay
     const sl = stay && YE && L.cfg && YE.stayLines ? YE.stayLines(L.cfg, engineBooking(), Array.from({ length: S.guests }, (_, i) => gName(i))) : [];
@@ -840,7 +862,7 @@
   function navView(){
     if (S.ref){ nav.innerHTML = '<span></span><button class="bk-close">Close</button>'; $('.bk-close', nav).onclick = close; return; }
     const last = S.step === LAST, ask = S.p && P[S.p].kind === 'ask', pr = price();
-    const label = last ? (ask ? 'Send request' : !pr.now ? 'Confirm booking' : window.YCPay ? YCPay.button(S.pm, pr.now) : `Pay ${gbp(pr.now)}`) : S.step === CHOICES && S.tg < S.guests - 1 ? `Next: ${esc(gName(S.tg + 1).split(' ')[0])}` : 'Continue';
+    const label = last ? (ask ? 'Send request' : !pr.now ? 'Confirm booking' : window.YCPay ? YCPay.button(YCPay.ok(S.pm), payNow(pr)).replace(/^Pay (£[\d,.]+)$/, splitting(pr) ? 'Pay my share, $1' : 'Pay $1') : `Pay ${gbp(pr.now)}`) : S.step === CHOICES && S.tg < S.guests - 1 ? `Next: ${esc(gName(S.tg + 1).split(' ')[0])}` : 'Continue';
     nav.innerHTML = `<span class="bk-msg"></span>${PAGE ? '' : '<button class="bk-close" title="Your choices are saved">Close</button>'}${S.step ? '<button class="back">← Back</button>' : ''}<button class="btn btn-solid go">${S.paying ? '<span class="spin"></span> ' + (S.pm === 'klarna' && !ask ? 'Opening Klarna…' : 'Processing…') : label + ' <span class="arrow">→</span>'}</button>`;
   }
 
@@ -966,6 +988,8 @@
         else S.promoMsg = 'We don’t recognise that code. Gift voucher codes start YCV-, for example YCV-7KQ2PX.';
       }
       draw(); };
+    body.querySelectorAll('[data-split]').forEach(b => b.onclick = () => { S.split = S.split || { emails: {} }; S.split.on = b.dataset.split === '1'; draw(); });
+    body.querySelectorAll('input[id^="bk_sp"]').forEach(i => i.oninput = () => { S.split.emails[+i.id.slice(5)] = i.value; const f = i.closest('.bk-field'); if (f) f.classList.remove('bad'); });
     const vin = $('#bkVoucher', body); if (vin) vin.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); va && va.click(); } };
     body.querySelectorAll('[data-vrm]').forEach(b => b.onclick = () => { if (b.dataset.vrm === 'promo') S.promo = null; else S.voucher = null; S.promoMsg = ''; draw(); });
     body.querySelectorAll('[data-alt]').forEach(b => b.onclick = () => { const k = b.dataset.alt; if (!P[k]) return; const pend = S.pending; reset(k); S.pending = pend; S.cat = P[k].group; syncAdds(); S.step = GUESTS; draw(); });
@@ -986,11 +1010,13 @@
     // the lead guest's name from the Guests step fills in their details (user 2026-11-27)
     if (S.step + 1 === DETAILS || (S.step < DETAILS && S.step + 1 > DETAILS)) { const nm = ((S.names || [])[0] || '').trim().split(/\s+/); S.d = S.d || {}; if (nm[0] && !S.d.first && !S.d.last) { S.d.first = nm[0]; S.d.last = nm.slice(1).join(' '); } }
     if (S.step < LAST){ S.step++; if (S.step === ROOMS && !needRooms()) { autoRooms(stayRooms()); S.step++; } draw(); return; }
+    if (S.step === LAST && splitting(price())) { const bad = []; for (let i = 1; i < S.guests; i++) { const e = (S.split.emails[i] || '').trim(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e)) bad.push(i); }
+      if (bad.length) { bad.forEach(i => { const f = $(`[data-fd="sp${i}"]`, body); if (f) f.classList.add('bad'); }); msg.textContent = 'Please add an email for each guest, so we can send their link'; const f0 = $('#bk_sp' + bad[0], body); if (f0) f0.focus(); return; } }
     if (P[S.p].kind !== 'ask' && !S.holdOK) { holdThenPay(); return; }
     S.holdOK = false;
     // CONNECT: create the booking (server) -> Stripe PaymentIntent -> stripe.confirmPayment(); show the confirmation on success.
     // Test mode: simulate a successful Stripe payment. No request is sent anywhere.
-    { const pr = price(); S.paid = pr ? { method: pr.now ? S.pm : 'voucher', amount: pr.now, id: 'pi_test_' + Math.random().toString(36).slice(2, 14), voucher: pr.voucher ? { code: S.voucher.code, amount: pr.voucher, left: pr.voucherLeft } : null } : null; }
+    { const pr = price(), sp = pr && splitting(pr) ? shares(pr) : null; S.paid = pr ? { split: sp ? sp.map((a, i) => ({ guest: i, name: gName(i), email: i ? (S.split.emails[i] || '').trim() : S.d.email, amount: a, paid: i === 0 })) : null, method: pr.now ? S.pm : 'voucher', amount: sp ? sp[0] : pr.now, id: 'pi_test_' + Math.random().toString(36).slice(2, 14), voucher: pr.voucher ? { code: S.voucher.code, amount: pr.voucher, left: pr.voucherLeft } : null } : null; }
     S.paying = true; navView();
     // an enquiry goes to the team as a support message (user, 2026-11-26), with a link for the guest to follow it
     if (P[S.p].kind === 'ask') {

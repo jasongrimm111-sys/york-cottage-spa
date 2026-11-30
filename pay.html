@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="site.css?v=171130dd">
+<link rel="stylesheet" href="site.css?v=171130sq">
 <style>
   body{background:var(--cream)}
   .pp{max-width:520px;margin:0 auto;padding:48px 20px 80px}
@@ -37,7 +37,7 @@
   <p class="cal-note" style="text-align:center;margin-top:16px">Questions? Call 01933 580 100 or email our contact form</p>
   <p class="cal-note" style="text-align:center;margin-top:6px">Website managed by <a href="https://www.grimmittgames.com" target="_blank" rel="noopener">Grimmitt Games</a></p>
 </div>
-<script src="paymethods.js?v=171130de"></script>
+<script src="paymethods.js?v=171130pb"></script>
 <script>
 // Payment link page. Test mode: nothing is charged.
 // CONNECT: once STRIPE_SECRET_KEY is added to the data store, emailed links go straight to Stripe's own checkout instead of here.
@@ -45,15 +45,17 @@
   const q = new URLSearchParams(location.search), hold = !!q.get('hold'), ref = (q.get('ref') || '').replace(/[^A-Z0-9-]/gi, '').slice(0, 12), amt = Math.max(0, +q.get('amt') || 0);
   const el = document.getElementById('pp'), gbp = n => '£' + n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   let pm = 'card';
+  // the ways to pay switched on in the admin
+  let draw = null; fetch('https://raw.githubusercontent.com/jasongrimm111-sys/york-cottage-spa-live/main/config.json?v=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(r => r.json()).then(c => { YCPay.config(c); if (draw) draw(); }).catch(() => {});
   const done = () => { el.innerHTML = `<div class="pp-done"><div class="done-ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 5 5L20 7"/></svg></div><h2 style="font-size:36px">Thank you</h2><p class="bk-sub">${hold ? `Your card is saved for the damage hold on booking <b>${ref}</b>. The hold is placed shortly before you arrive and released after you leave. Nothing is taken unless something is damaged.` : `Your payment for booking <b>${ref}</b> is complete. We’ve emailed your confirmation with your times.`}</p><p class="cal-note">Stripe test ${hold ? 'card check' : 'payment'} · no money was taken.</p><a class="btn btn-ghost" href="index.html" style="width:auto;margin-top:18px">Back to York Cottage</a></div>`; };
   if (q.get('done')) return done();
   if (!ref || !amt) { el.innerHTML = '<h2 style="font-size:30px">This link isn’t complete</h2><p class="bk-sub" style="margin-top:8px">Please use the link in your email, or call us on 01933 580 100.</p>'; return; }
-  const draw = () => {
+  draw = () => {
     el.innerHTML = `<div class="pp-amt"><div><div class="eyebrow">Booking ${ref}</div><span class="muted">${hold ? 'Damage hold' : 'Amount to pay'}</span></div><b>${gbp(amt)}</b></div>
       ${hold ? `<p class="bk-sub" style="margin:0 0 16px">Add the card for your whole-house stay. ${gbp(amt)} is held on it shortly before you arrive and released within 48 hours of check-out. <b>Nothing is taken</b> unless something is damaged, and we’d always tell you first.</p>` : ''}
       <div class="stripe"><div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
-      ${hold ? YCPay.panel('card', amt) + '</div>' : YCPay.tabs(pm) + YCPay.panel(pm, amt) + '</div>'}
-      <button class="btn btn-solid" id="go">${hold ? 'Add my card' : YCPay.button(pm, amt)} <span class="arrow">→</span></button>
+      ${hold ? YCPay.panel('card', amt) + '</div>' : YCPay.tabs(pm = YCPay.ok(pm)) + YCPay.panel(pm, amt) + '</div>'}
+      <button class="btn btn-solid" id="go">${hold ? 'Add my card' : YCPay.button(YCPay.ok(pm), amt)} <span class="arrow">→</span></button>
       <div class="lock" style="margin-top:12px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Payments are encrypted and processed securely by Stripe.</div>`;
     el.querySelectorAll('[data-pm]').forEach(b => b.onclick = () => { pm = b.dataset.pm; draw(); });
     document.getElementById('go').onclick = e => { e.target.innerHTML = '<span class="spin"></span> Processing…'; setTimeout(done, 1300); };

@@ -99,7 +99,7 @@
       return `<div class="gv-pay2"><ul class="gv-sum">${[['Gift voucher', gbp(v), 0], ['For', esc(S.to), 1], ['From', esc(S.from), 1], S.msg.trim() && ['Message', esc(S.msg.trim()), 1], ['Design', esc((DESIGNS.find(d => d[0] === S.design) || [, ''])[1]), 1], ['Sent to', arrive, 2], S.send === 'them' && ['Receipt to', esc(S.email), 2]].filter(Boolean)
           .map(([a, b, st]) => `<li><span>${a}</span><b>${b}</b>${st ? `<button type="button" class="gv-chg" data-go="${st}">Change</button>` : ''}</li>`).join('')}</ul>
         <div class="stripe"><div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
-          ${window.YCPay ? YCPay.tabs(S.pm) + YCPay.panel(S.pm, v) : ''}</div>
+          ${window.YCPay ? YCPay.tabs(S.pm = YCPay.ok(S.pm)) + YCPay.panel(S.pm, v) : ''}</div>
         <p class="gv-fine">Valid for ${R.months} months from today. Gift vouchers can’t be refunded or exchanged for cash.</p></div>`; }
     return `<div class="gv-send">${[['them', 'Email it to them', 'We send it to them, now or on the day you choose'], ['me', 'Email it to me', 'To forward, or print and put in a card']].map(([k, t, sub]) => `<button type="button" class="gv-opt ${S.send === k ? 'sel' : ''}" data-send="${k}"><span class="gv-r"></span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
       ${S.send === 'them' ? `${field('toEmail', 'Their email address', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}
@@ -116,7 +116,7 @@
         
         <div class="gv-step"><ol class="gv-stepper">${STEPS.map(([t], i) => `<li class="${i === S.step ? 'now' : i < S.step ? 'done' : ''}"><button type="button" data-step="${i}" ${i > S.step ? 'disabled' : ''}><i>${i < S.step ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol><div class="gv-h"><h3>${STEPS[S.step][1]}</h3></div>${stepHtml(R, v, maxDate)}</div>
         <div class="gv-nav">${S.step ? '<button type="button" class="gv-back">← Back</button>' : '<span></span>'}
-          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? (window.YCPay ? YCPay.button(S.pm, v) : 'Pay ' + gbp(v)) : S.step === 2 ? 'Continue to pay' : 'Continue'} <span class="arrow">→</span></button></div></div>
+          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? (window.YCPay ? YCPay.button(YCPay.ok(S.pm), v) : 'Pay ' + gbp(v)) : S.step === 2 ? 'Continue to pay' : 'Continue'} <span class="arrow">→</span></button></div></div>
         <p class="gv-fine gv-buymsg" hidden></p>
       </div></div>`;
     wire();
@@ -224,6 +224,6 @@
   // today's prices from the live settings (the admin publishes them), so the ideas match what things cost
   if (YE) fetch(LIVE_URL + 'config.json?v=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(c => {
     if (!c) return; const fill = (o, d) => { if (o == null) return d; if (typeof d !== 'object' || Array.isArray(d) || !d) return o; for (const k in d) o[k] = k in o ? fill(o[k], d[k]) : d[k]; return o; };
-    cfg = fill(c, JSON.parse(JSON.stringify(window.YC_DEFAULTS || {}))); if (!rules().amounts.includes(S.amt)) S.amt = rules().amounts[Math.min(1, rules().amounts.length - 1)];
+    cfg = fill(c, JSON.parse(JSON.stringify(window.YC_DEFAULTS || {}))); if (window.YCPay) YCPay.config(cfg); if (!rules().amounts.includes(S.amt)) S.amt = rules().amounts[Math.min(1, rules().amounts.length - 1)];
     if (!root.contains(document.activeElement)) draw(); else soft(); }).catch(() => {});
 })();
