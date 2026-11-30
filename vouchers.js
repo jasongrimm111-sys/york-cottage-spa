@@ -119,7 +119,7 @@
     try { await stripeReady(); if (!VL.types) VL.types = await fetch(ep() + '/pay-methods').then(r => r.json()).catch(() => ({ types: ['card'], wallets: {} })); }
     catch (e) { box.innerHTML = '<p class="gv-fine">We couldn’t load the secure payment form. Please check your connection and try again.</p>'; return; }
     if (!VL.stripe) VL.stripe = window.Stripe(cfg.payments.stripePk);
-    if (!VL.elements) { VL.elements = VL.stripe.elements({ mode: 'payment', amount: amt, currency: 'gbp', paymentMethodTypes: VL.types.types, fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap' }],
+    if (!VL.elements) { VL.elements = VL.stripe.elements({ mode: 'payment', amount: amt, currency: 'gbp', ...(VL.types.pmc ? { paymentMethodConfiguration: VL.types.pmc } : {}), fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap' }],
         appearance: { theme: 'stripe', variables: { colorPrimary: '#2f3b32', colorText: '#23281f', fontFamily: 'Manrope, system-ui, sans-serif', borderRadius: '10px' } } });
       VL.pe = VL.elements.create('payment', { layout: { type: 'tabs' }, wallets: VL.types.wallets || {}, defaultValues: { billingDetails: { name: S.from, email: S.email } } }); }
     else VL.elements.update({ amount: amt });

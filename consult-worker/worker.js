@@ -143,18 +143,30 @@ async function file(env, path, rec, message) {
 
 // ways to pay (2026-11-30): what's switched on in the Management System (Settings → Ways to pay), and also switched on in Stripe.
 // Apple Pay and Google Pay come with card. PayPal Pay in 3 is offered inside PayPal.
+// Stripe keeps one "York Cottage website" payment setup in step with the settings: each way to pay on or off. Payments use it, so
+// the payment form only ever shows what's switched on here (and switched on in Stripe).
+const PMC_NAME = 'York Cottage website';
 let ptCache = null;
 async function payTypes(env, cfg) {
   const M = (cfg.payments || {}).methods || {}, on = k => M[k] !== false;
-  const want = ['card', ...(on('klarna') ? ['klarna'] : []), ...(on('paypal') || on('paypal3') ? ['paypal'] : []), ...(on('bank') ? ['pay_by_bank'] : [])];
-  let active = null;
-  if (ptCache && Date.now() - ptCache.at < 10 * 60000) active = ptCache.active;
-  else { try { const r = await stripeApi(env, 'GET', 'payment_method_configurations?limit=20'); const c = (r.data || []).find(x => x.is_default && x.active) || (r.data || [])[0];
-      active = c ? Object.keys(c).filter(k => c[k] && typeof c[k] === 'object' && c[k].available === true) : null; ptCache = { at: Date.now(), active }; } catch (e) { active = null; } }
-  const types = active ? want.filter(t => t === 'card' || active.includes(t)) : ['card'];
-  return { types, wallets: { applePay: on('applepay') ? 'auto' : 'never', googlePay: on('googlepay') ? 'auto' : 'never' } };
+  const want = { card: true, apple_pay: on('applepay'), google_pay: on('googlepay'), klarna: on('klarna'), paypal: on('paypal') || on('paypal3'), pay_by_bank: on('bank') };
+  const key = JSON.stringify(want);
+  if (ptCache && ptCache.key === key && Date.now() - ptCache.at < 10 * 60000) return ptCache.v;
+  const r = await stripeApi(env, 'GET', 'payment_method_configurations?limit=50');
+  let c = (r.data || []).find(x => x.name === PMC_NAME);
+  const pref = (cfgObj, k) => (((cfgObj || {})[k] || {}).display_preference || {}).preference;
+  // every other way to pay Stripe offers is switched off in this setup
+  const others = c ? Object.keys(c).filter(k => c[k] && typeof c[k] === 'object' && c[k].display_preference && !(k in want)) : ['link', 'revolut_pay', 'amazon_pay', 'cashapp', 'bancontact', 'eps', 'ideal', 'giropay', 'sofort', 'p24', 'blik', 'twint', 'mobilepay', 'samsung_pay', 'kakao_pay', 'naver_pay', 'payco', 'kr_card', 'satispay', 'billie', 'zip', 'afterpay_clearpay', 'affirm', 'alipay', 'wechat_pay', 'multibanco', 'swish', 'mb_way'];
+  const form = {}; for (const [k, v] of Object.entries(want)) if (!c || pref(c, k) !== (v ? 'on' : 'off')) form[k + '[display_preference][preference]'] = v ? 'on' : 'off';
+  for (const k of others) if (!c || pref(c, k) !== 'off') form[k + '[display_preference][preference]'] = 'off';
+  if (!c) c = await stripeApi(env, 'POST', 'payment_method_configurations', { name: PMC_NAME, ...form }).catch(async e => {   // types this account can't use are left out
+    const keep = Object.fromEntries(Object.entries(form).filter(([k]) => ['card', 'apple_pay', 'google_pay', 'klarna', 'paypal', 'pay_by_bank', 'link'].includes(k.split('[')[0]))); return stripeApi(env, 'POST', 'payment_method_configurations', { name: PMC_NAME, ...keep }); });
+  else if (Object.keys(form).length) { for (const [k, v] of Object.entries(form)) await stripeApi(env, 'POST', 'payment_method_configurations/' + c.id, { [k]: v }).catch(() => {}); c = await stripeApi(env, 'GET', 'payment_method_configurations/' + c.id); }
+  const types = Object.keys(want).filter(k => want[k] && ((c[k] || {}).available === true));
+  const v = { pmc: c.id, types, wallets: { applePay: want.apple_pay ? 'auto' : 'never', googlePay: want.google_pay ? 'auto' : 'never' } };
+  ptCache = { at: Date.now(), key, v }; return v;
 }
-const piTypes = types => Object.fromEntries(types.map((t, i) => ['payment_method_types[' + i + ']', t]));
+const piTypes = pt => ({ 'automatic_payment_methods[enabled]': 'true', payment_method_configuration: pt.pmc });
 
 // ---- buying a gift voucher (2026-11-30): /vbuy-start checks the order against the voucher rules and starts the payment;
 // /vbuy-done checks with Stripe and files it in web/vinbox/, where the booking job adds the voucher and sends its emails ----
@@ -173,7 +185,7 @@ async function vbuyStart(env, body) {
     design: clean(body.design, 20) || 'sage', occasion: clean(body.occ, 20), send, sendOn, test: env.STRIPE_SECRET_KEY.startsWith('sk_test_') };
   if (!order.recipient || !order.buyer) return { status: 400, error: 'Please add who it’s for and who it’s from' };
   const pt = await payTypes(env, cfg);
-  const pi = await stripeApi(env, 'POST', 'payment_intents', { amount: String(Math.round(amount * 100)), currency: 'gbp', ...piTypes(pt.types), description: `Gift voucher ${code} · £${amount}`,
+  const pi = await stripeApi(env, 'POST', 'payment_intents', { amount: String(Math.round(amount * 100)), currency: 'gbp', ...piTypes(pt), description: `Gift voucher ${code} · £${amount}`,
     'metadata[code]': code, 'metadata[kind]': 'voucher', receipt_email: buyerEmail });
   order.pi = pi.id;
   if (!(await file(env, 'web/vpending/' + code + '.json', order, 'Gift voucher ' + code + ' waiting for payment'))) { await stripeApi(env, 'POST', 'payment_intents/' + pi.id + '/cancel').catch(() => {}); return { status: 502, error: 'We couldn’t start the payment just now. Nothing has been charged; please try again.' }; }
@@ -246,7 +258,7 @@ async function payStart(env, body) {
   if (pv.payNow <= 0) { draft.payment = null; if (!(await file(env, 'web/inbox/' + ref + '.json', draft, 'Website booking ' + ref + ' (nothing to pay today)'))) return { status: 502, error: 'We couldn’t save your booking just now. Nothing has been charged; please try again.' };
     if (draft.voucher) await redeem(env, holdId, ref).catch(() => {}); return { ok: true, ref, done: true }; }
   const pt = await payTypes(env, cfg);
-  const pi = await stripeApi(env, 'POST', 'payment_intents', { amount: String(Math.round(pv.payNow * 100)), currency: 'gbp', ...piTypes(pt.types), description: `${(cfg.products[b.product] || {}).name || 'Booking'} · ${ref}`,
+  const pi = await stripeApi(env, 'POST', 'payment_intents', { amount: String(Math.round(pv.payNow * 100)), currency: 'gbp', ...piTypes(pt), description: `${(cfg.products[b.product] || {}).name || 'Booking'} · ${ref}`,
     'metadata[ref]': ref, 'metadata[hold]': holdId, 'metadata[kind]': 'booking', ...(cust.email ? { receipt_email: cust.email } : {}) });
   draft.pi = pi.id;
   if (!(await file(env, 'web/pending/' + ref + '.json', draft, 'Website booking ' + ref + ' waiting for payment'))) { await stripeApi(env, 'POST', 'payment_intents/' + pi.id + '/cancel').catch(() => {}); return { status: 502, error: 'We couldn’t start the payment just now. Nothing has been charged; please try again.' }; }
@@ -319,7 +331,7 @@ export default {
       } catch (e) { return out({ error: 'We couldn’t load your booking just now. Please try again.' }, 502); }
     }
     if (request.method === 'GET' && url.pathname === '/pay-methods') {
-      try { const { data: cfg } = await raw(env, 'config.json'); return out(await payTypes(env, cfg)); } catch (e) { return out({ types: ['card'], wallets: {} }); }
+      try { const { data: cfg } = await raw(env, 'config.json'); return out(await payTypes(env, cfg)); } catch (e) { console.log('pay methods error', e.message); return out({ types: ['card'], wallets: {} }); }
     }
     if (request.method === 'GET' && url.pathname === '/holds') {
       const { data } = await raw(env, 'holds/active.json');
@@ -336,7 +348,7 @@ export default {
 
     if (['/pay-start', '/pay-done', '/vbuy-start', '/vbuy-done'].includes(url.pathname)) {
       try { const r = await ({ '/pay-start': payStart, '/pay-done': payDone, '/vbuy-start': vbuyStart, '/vbuy-done': vbuyDone })[url.pathname](env, body); const { status, ...o } = r; return out(o, status || 200); }
-      catch (e) { return out({ error: 'Something went wrong starting the payment. Nothing has been charged; please try again.' }, 502); }
+      catch (e) { console.log('payment error', url.pathname, e.message); return out({ error: 'Something went wrong starting the payment. Nothing has been charged; please try again.' }, 502); }
     }
     if (url.pathname === '/hold' || url.pathname === '/release') {
       try {
