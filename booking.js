@@ -363,6 +363,9 @@
     body.querySelectorAll('[data-gostep]').forEach(b => b.onclick = () => { S.step = +b.dataset.gostep; draw(); });
     navView(); sideView(); sideWire(); wire(); save();
     const at = S.step + ':' + (S.tg || 0) + ':' + !!S.ref;  // only jump to the top on a new step or guest
+    if (at !== lastAt && S.ref) { lastAt = at;   // the confirmation always opens at its very top (user 2026-11-30), also after the page has settled
+      const up = () => { [body, $('.bk-main', box), box, side].forEach(x => { if (x) x.scrollTop = 0; }); if (PAGE) scrollTo({ top: 0, behavior: 'instant' }); };
+      up(); requestAnimationFrame(up); setTimeout(up, 120); setTimeout(up, 400); }
     if (at !== lastAt){ if (PAGE && lastAt) { const y = box.getBoundingClientRect().top + scrollY - 90; if (scrollY > y) scrollTo({ top: Math.max(0, y) }); } else { body.scrollTop = 0; $('.bk-main', box).scrollTop = 0; box.scrollTop = 0; side.scrollTop = 0; } lastAt = at; }
   }
 

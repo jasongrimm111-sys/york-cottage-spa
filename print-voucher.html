@@ -21,6 +21,7 @@
   .bar h1{font:500 28px/1.1 var(--serif);margin:0}.bar p{margin:4px 0 0;color:var(--muted);font-size:14px}
   .bar-r{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
   .bar label{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+  .bar .i-print{vertical-align:-3px;margin-right:8px}
   .bar button{border:0;border-radius:12px;background:#9c6449;color:#fff;font:600 15px Manrope,sans-serif;padding:13px 24px;cursor:pointer}
   .sheet{max-width:190mm;margin:0 auto 50px;background:#fff;padding:14mm 12mm;border-radius:14px;box-shadow:0 30px 60px -40px rgba(35,40,35,.45)}
   .brand{display:block;margin:0 auto 8mm;width:252px;max-width:70%}
@@ -49,8 +50,8 @@
 </head>
 <body>
 <div id="v"></div>
-<script src="defaults.js?v=171130vp"></script>
-<script src="engine.js?v=171130vp"></script>
+<script src="defaults.js?v=171130cm"></script>
+<script src="engine.js?v=171130cm"></script>
 <script>
 (() => {
   const E = window.YCEngine, el = document.getElementById('v'), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -60,7 +61,7 @@
   const draw = () => {
     const all = E.voucherIdeas(cfg), fit = all.filter(i => i.cost <= v.value), list = fit.length ? fit.slice(-5).reverse() : all.slice(0, 1), bz = cfg.business || {}, d = /^(sage|clay|linen|winter)$/.test(v.design) ? v.design : 'sage';
     document.body.className = save ? 'save' : '';
-    el.innerHTML = `<div class="bar"><div><h1>Print your gift voucher</h1><p>One A4 page. For the colours, tick “Background graphics” if your printer asks.</p></div><div class="bar-r"><label><input type="checkbox" id="sv" ${save ? 'checked' : ''}> Save ink</label><button type="button" id="pr">Print</button></div></div>
+    el.innerHTML = `<div class="bar"><div><h1>Print your gift voucher</h1><p>One A4 page. For the colours, tick “Background graphics” if your printer asks.</p></div><div class="bar-r"><label><input type="checkbox" id="sv" ${save ? 'checked' : ''}> Save ink</label><button type="button" id="pr"><svg class="i-print" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7h-3"/><path d="M7 14h10v7H7z"/></svg>Print</button></div></div>
     <main class="sheet"><img class="brand" src="img/email-logo.png" alt="York Cottage Spa">
       <section class="card d-${d}"><img src="img/email/card-lotus-${d === 'linen' ? 'd' : 'w'}.png" alt=""><div class="top"><div><small>York Cottage Spa</small><i>Gift voucher</i></div><div class="val">${gbp(v.value)}</div></div>
         <div class="who">${v.recipient ? 'For <b>' + esc(v.recipient) + '</b>' : ''}${v.recipient && v.buyer ? ' · ' : ''}${v.buyer ? 'From <b>' + esc(v.buyer) + '</b>' : ''}</div>${v.message ? `<p class="msg">${esc(v.message)}</p>` : ''}
