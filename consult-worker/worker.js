@@ -146,11 +146,20 @@ async function file(env, path, rec, message) {
 // Stripe keeps one "York Cottage website" payment setup in step with the settings: each way to pay on or off. Payments use it, so
 // the payment form only ever shows what's switched on here (and switched on in Stripe).
 const PMC_NAME = 'York Cottage website';
+// the website addresses that can show Apple Pay and Google Pay (from ALLOWED_ORIGINS), registered with Stripe once
+let domainsDone = 0;
+async function payDomains(env) {
+  if (Date.now() - domainsDone < 6 * 3600e3) return; domainsDone = Date.now();
+  const want = (env.ALLOWED_ORIGINS || '').split(',').map(x => x.trim().replace(/^https?:\/\//, '')).filter(d => d && !/github\.io$|localhost/.test(d));
+  const have = await stripeApi(env, 'GET', 'payment_method_domains?limit=50').then(r => (r.data || []).map(d => d.domain_name)).catch(() => []);
+  for (const d of want.filter(d => !have.includes(d))) await stripeApi(env, 'POST', 'payment_method_domains', { domain_name: d }).catch(e => console.log('domain', d, e.message));
+}
 let ptCache = null;
 async function payTypes(env, cfg) {
   const M = (cfg.payments || {}).methods || {}, on = k => M[k] !== false;
   const want = { card: true, apple_pay: on('applepay'), google_pay: on('googlepay'), klarna: on('klarna'), paypal: on('paypal') || on('paypal3'), pay_by_bank: on('bank') };
   const key = JSON.stringify(want);
+  await payDomains(env).catch(() => {});
   if (ptCache && ptCache.key === key && Date.now() - ptCache.at < 10 * 60000) return ptCache.v;
   const r = await stripeApi(env, 'GET', 'payment_method_configurations?limit=50');
   let c = (r.data || []).find(x => x.name === PMC_NAME);
@@ -306,7 +315,8 @@ export default {
       if (tooMany('health', 30)) return new Response('Busy', { status: 429 });
       const gh = env.GITHUB_TOKEN ? (await fetch('https://api.github.com/repos/' + env.DATA_REPO, { headers: GH(env) })).ok : false;
       let stripe = 'missing'; if (env.STRIPE_SECRET_KEY) { const r = await fetch('https://api.stripe.com/v1/balance', { headers: { Authorization: 'Bearer ' + env.STRIPE_SECRET_KEY } }); stripe = r.ok ? (env.STRIPE_SECRET_KEY.startsWith('sk_live_') ? 'live' : 'test') : 'not working'; }
-      return Response.json({ github: gh ? 'working' : 'not working', stripe }, { headers: { 'Cache-Control': 'no-store' } });
+      let wallets = []; if (stripe === 'test' || stripe === 'live') wallets = await stripeApi(env, 'GET', 'payment_method_domains?limit=50').then(r => (r.data || []).map(d => d.domain_name + ': Apple Pay ' + ((d.apple_pay || {}).status || '?') + ', Google Pay ' + ((d.google_pay || {}).status || '?'))).catch(() => []);
+      return Response.json({ github: gh ? 'working' : 'not working', stripe, wallets }, { headers: { 'Cache-Control': 'no-store' } });
     }
     if (!allowed.includes(origin)) return out({ error: 'Not allowed' }, 403);
 
