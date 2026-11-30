@@ -36,7 +36,8 @@
       if (sel === 'googlepay') return `<div class="wallet-box"><span class="wallet-ic">${IC.googlepay}</span><p class="k-small">Press <b>Pay with Google Pay</b> below and Google Pay opens, so you can confirm ${gbp2(amt)} with the card saved in your Google account. Test mode: nothing is charged.</p></div>`;
       return `<div class="card-form"><label>Card number<input value="4242 4242 4242 4242" readonly tabindex="-1"><span class="brands"><i>VISA</i><i>MC</i><i>AMEX</i></span></label>
         <div class="cf-2"><label>Expiry<input value="12 / 34" readonly tabindex="-1"></label><label>CVC<input value="123" readonly tabindex="-1"></label></div>
-        <p class="k-small">Test mode: this uses Stripe’s test card, so you can’t enter a real card and nothing is charged.</p></div>`;
+        <div class="cf-2"><label>Country<input value="United Kingdom" readonly tabindex="-1"></label><label>Postcode<input value="NN29 7NN" readonly tabindex="-1"></label></div>
+        <p class="k-small">Card payments ask for the country and postcode only: the bank checks the postcode against the card. Test mode: this uses Stripe’s test card, so you can’t enter a real card and nothing is charged.</p></div>`;
     },
     button: (sel, amt) => ({ klarna: 'Continue with Klarna', paypal: 'Continue to PayPal', paypal3: 'Continue to PayPal', applepay: 'Pay with Apple Pay', googlepay: 'Pay with Google Pay' })[sel] || 'Pay ' + gbp2(amt),
     // what the confirmation says was paid today

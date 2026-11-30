@@ -354,6 +354,8 @@
     const shown = i => i !== ROOMS || needRooms(), num = i => st.slice(0, i + 1).filter((_, k) => shown(k)).length;
     stepsEl.innerHTML = S.ref ? '' : st.map((t, i) => !shown(i) ? '' : `<li class="${i === S.step ? 'now' : i < S.step ? 'done' : ''}">${i < S.step ? `<button data-goto="${i}" title="Back to ${t}">` : '<span>'}<i>${i < S.step ? '✓' : num(i)}</i><b>${t}</b>${i < S.step ? '</button>' : '</span>'}</li>`).join('');
     stepsEl.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => { S.step = +b.dataset.goto; draw(); });
+    // on phones the step bar scrolls sideways: keep the current step in view (user 2026-11-30)
+    { const nw = stepsEl.querySelector('.now'); if (nw && stepsEl.scrollWidth > stepsEl.clientWidth) requestAnimationFrame(() => { const r = nw.getBoundingClientRect(), b = stepsEl.getBoundingClientRect(); stepsEl.scrollLeft += r.left - b.left - (b.width - r.width) / 2; }); }
     const bar = S.step > 0 && !S.ref ? selBar() : '';
     body.innerHTML = bar + (S.ref ? doneView() : [chooseView, guestView, dateView, roomsView, treatView, detailView, payView][S.step]());
     body.querySelectorAll('.sel-bar [data-goto]').forEach(b => b.onclick = () => { S.step = +b.dataset.goto; draw(); });
@@ -693,7 +695,7 @@
     if (p.kind === 'ask') return `<h2>Send your <em>request</em></h2><p class="bk-sub">Check the details, then send. We’ll reply with availability and a price. Nothing is charged now.</p>${reviewList()}
       <div class="notice">${POLICY.ask}</div>`;
     return `<h2>Review &amp; <em>pay</em></h2><p class="bk-sub">Please check your booking in the summary before paying.</p><div class="pay-grid pay-two">
-      <div class="pay-col">${codeBox(pr)}
+      <div class="pay-col">${codeBox(pr)}${impact(pr)}
       ${pr.bal ? `<div class="notice"><b>Paying ${gbp(pr.now)} today</b> (50% deposit). The balance of ${gbp(pr.bal)} is due by ${nice(pr.balDue, { year:'numeric' })}. We’ll email you a secure link before your stay to add a card for the £500 damage hold.</div>`
         : S.p === 'house' ? `<div class="notice"><b>Paying in full today</b> because your stay is within 6 weeks. We’ll email you a secure link before your stay to add a card for the £500 damage hold.</div>` : ''}
       </div>
@@ -709,6 +711,21 @@
 
   // the last check before paying: everything chosen, guest by guest (user 2026-11-27)
   // discount code + gift voucher: one discount code per booking; a gift voucher can go alongside it (user 2026-11-27)
+  // what the codes do to the price, next to where they're entered
+  function impact(pr){
+    const before = r2p(pr.base + pr.bf + pr.tc.sub), off = r2p(before - pr.total), rows = [['Your booking', before]];
+    if (off > 0.004) rows.push([pr.promo ? `Discount code ${esc(S.promo.code)}` : pr.group ? `Group discount${pr.groupPct ? ' (' + pr.groupPct + '%)' : ''}` : `Head spa ${Math.round(HEAD_OFF * 100)}% off`, -off]);
+    if (off > 0.004) rows.push(['Total', pr.total, 'tot']);
+    if (pr.voucher) rows.push([`Gift voucher ${esc(S.voucher.code)}`, -pr.voucher]);
+    return `<div class="dc-impact"><ul>${rows.map(([l, v, c]) => `<li class="${c || (v < 0 ? 'neg' : '')}"><span>${l}</span><b>${v < 0 ? '−' : ''}${gbp(Math.abs(v))}</b></li>`).join('')}
+      <li class="now"><span>To pay today</span><b>${gbp(pr.now)}</b></li></ul>${pr.bal ? `<p class="k-small">Then ${gbp(pr.bal)} by ${nice(pr.balDue, { year:'numeric' })}.</p>` : ''}${pr.voucherLeft > 0 ? `<p class="k-small">${gbp(pr.voucherLeft)} stays on your gift voucher for next time.</p>` : ''}</div>`;
+  }
+  const r2p = x => Math.round(x * 100) / 100;
+  // on the payment step, just what was applied (changed on the step before)
+  function applied(pr){
+    const bits = [S.promo && !pr.codeBeaten && `discount code <b>${esc(S.promo.code)}</b>`, S.voucher && pr.voucher && `gift voucher <b>${esc(S.voucher.code)}</b> (−${gbp(pr.voucher)})`].filter(Boolean);
+    return bits.length ? `<div class="notice dc-applied">Using ${bits.join(' and ')}. <button type="button" class="bk-backlink" data-gostep="${DETAILS}">Change</button></div>` : '';
+  }
   function codeBox(pr){
     const off = S.promo && !pr.codeBeaten, pct = Math.round(HEAD_OFF * 100);
     const chips = [
@@ -860,10 +877,10 @@
       : ready ? `<div class="big"><span>Total</span><b>${gbp(pr.total)}</b></div>${pr.voucher ? `<p>Gift voucher −${gbp(pr.voucher)}${pr.voucherLeft > 0 ? ` (${gbp(pr.voucherLeft)} left on it)` : ''}. ${pr.now ? `${gbp(pr.now)} to pay today` : 'Nothing to pay today'}${pr.bal ? `, ${gbp(pr.bal)} by ${nice(pr.balDue)}` : ''}.</p>` : pr.bal ? `<p>${gbp(pr.now)} deposit today, ${gbp(pr.bal)} by ${nice(pr.balDue)}.</p>` : '<p>Paid in full today. VAT included.</p>'}`
       : `<div class="big"><span>From</span><b>${p.from.replace(/^from /, '').split(' ')[0]}</b></div><p>${p.from.replace(/^from /, '').split(' ').slice(1).join(' ')}. Your total appears once you choose ${isRange(S.p) ? 'your dates' : S.gOK && !S.date ? 'your day' : 'your guests'}.</p>`;
     side.innerHTML = `<div class="side-top"><div class="eyebrow">Your booking</div><button class="side-x" aria-label="Close booking" title="Close (your choices are saved)">&times;</button></div><h3>${p.name}</h3><ul class="sum">${rows.map(([a, b]) => `<li><span>${capFirst(a)}</span><b>${capFirst(b)}</b></li>`).join('')}</ul>
-      <div class="sum-tot">${tot}<button class="sum-toggle">Details</button></div>
+      <div class="sum-tot">${tot}<button class="sum-toggle" aria-expanded="${side.classList.contains('full')}">${side.classList.contains('full') ? 'Hide details' : 'Show details'}</button></div>
       <p class="sum-pol">${{ house:'50% deposit. Move your dates with 6+ months’ notice.', break:'Refundable with 30+ days’ notice.', break2:'Refundable with 30+ days’ notice.', group:'Refundable with 30+ days’ notice.' }[S.p] || (p.only ? 'Pay today. Move your appointment with 30+ days’ notice.' : 'Non-refundable, but you can move your visit with 30+ days’ notice.')}</p>
       <p class="foot-note">Questions? Call 01933 580 100 or message us on WhatsApp.${S.p && !S.ref ? '<br><button class="bk-reset" title="Clear everything and start again">Start again</button>' : ''}</p>`;
-    const t = $('.sum-toggle', side); if (t) t.onclick = () => side.classList.toggle('full');
+    const t = $('.sum-toggle', side); if (t) t.onclick = () => { const on = side.classList.toggle('full'); t.textContent = on ? 'Hide details' : 'Show details'; t.setAttribute('aria-expanded', on); };   // says what it will do (user 2026-11-30)
   }
 
   // ---------- events ----------
@@ -945,7 +962,8 @@
           try { const r = await fetch(ep.replace(/\/$/, '') + '/voucher', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) }); const j = await r.json().catch(() => ({}));
             if (j.ok) { S.voucher = { code: j.code, balance: j.balance, expires: j.expires }; S.promoMsg = ''; } else S.promoMsg = j.why || j.error || 'We couldn’t check that code just now. Please try again.'; }
           catch (e) { S.promoMsg = 'We couldn’t check that code just now. Please try again.'; }
-        } else { S.voucher = { code: code.toUpperCase(), balance: null }; S.promoMsg = /^YCV-/i.test(code) ? '' : 'We don’t recognise that discount code, so we’ll treat it as a gift voucher and check it before your visit.'; }
+        } else if (/^YCV-[A-Z0-9]{4,8}$/i.test(code)) { S.voucher = { code: code.toUpperCase(), balance: 100, test: true }; S.promoMsg = 'Test mode: gift vouchers can’t be checked until the booking system is connected, so this one is treated as a £100 voucher.'; }
+        else S.promoMsg = 'We don’t recognise that code. Gift voucher codes start YCV-, for example YCV-7KQ2PX.';
       }
       draw(); };
     const vin = $('#bkVoucher', body); if (vin) vin.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); va && va.click(); } };
