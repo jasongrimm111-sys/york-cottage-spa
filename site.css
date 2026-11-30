@@ -1764,3 +1764,18 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
   .gv-keys > span{margin:4px 0 4px}
   .gv-key{text-align:left;display:flex;justify-content:space-between;gap:10px}
 }
+/* three steps, one at a time (user 2026-11-30), and a light button row instead of the dark bar */
+.gv-stepper{list-style:none;display:flex;gap:6px;padding:0;margin:0 0 14px;flex-wrap:wrap}
+.gv-stepper button{display:inline-flex;align-items:center;gap:8px;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--muted);padding:6px 10px 6px 4px;cursor:pointer}
+.gv-stepper button:disabled{cursor:default;opacity:.6}
+.gv-stepper i{font-style:normal;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;border:1px solid var(--stone);color:var(--muted)}
+.gv-stepper li.now button{color:var(--ink)}.gv-stepper li.now i{background:var(--forest);border-color:var(--forest);color:var(--cream)}
+.gv-stepper li.done i{background:var(--sand);border-color:var(--sand);color:var(--forest)}
+.gv-stepper li + li::before{content:"";display:inline-block;width:22px;height:1px;background:var(--stone);vertical-align:middle;margin-right:6px}
+.gv-stepper li{display:flex;align-items:center}
+.gv-nav{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:4px}
+.gv-navr{display:flex;align-items:center;gap:18px;margin-left:auto}
+.gv-tot small{display:block;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);text-align:right}
+.gv-tot b{font-family:var(--serif);font-size:30px;font-weight:500;line-height:1.1}
+.gv-back{border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--muted);cursor:pointer;padding:8px 4px}.gv-back:hover{color:var(--ink)}
+@media (max-width:560px){.gv-stepper li + li::before{width:10px}.gv-stepper button{font-size:13px}.gv-tot b{font-size:24px}}

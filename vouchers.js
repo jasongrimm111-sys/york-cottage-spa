@@ -83,28 +83,33 @@
       <p class="gv-when">${S.sendOn ? `It arrives on <b>${nice(S.sendOn)}</b>${K[S.sendOn] ? ' (' + esc(K[S.sendOn]) + ')' : ''}, in the morning. You get your receipt today.` : 'Choose the day it should arrive.'}</p><small class="gv-err">Please choose a date</small></div>`;
   }
 
+  // three steps, one at a time (user 2026-11-30: "a 3 step process rather than 1 long page"); the preview stays alongside
+  const STEPS = [['Amount', 'Choose an <em>amount</em>'], ['Personalise', 'Make it <em>personal</em>'], ['Delivery', 'How should it <em>arrive</em>?']];
+  S.step = S.step || 0;
+  function stepHtml(R, v, maxDate) {
+    if (S.step === 0) return `<div class="gv-amts" role="group" aria-label="Amount">${R.amounts.map(a => `<button type="button" class="gv-amt ${S.custom === '' && S.amt === a ? 'sel' : ''}" data-amt="${a}">${gbp(a)}</button>`).join('')}
+        <label class="gv-other ${S.custom !== '' ? 'sel' : ''}"><span>Other</span><i>£</i><input id="g_custom" inputmode="decimal" value="${esc(S.custom)}" placeholder="${R.min}–${R.max}" aria-label="Other amount"></label></div>
+      <p class="gv-err gv-amt-err" ${v && (v < R.min || v > R.max) ? '' : 'hidden'}>Please choose between ${gbp(R.min)} and ${gbp(R.max)}.</p>
+      <div class="gv-idbox"><div class="gv-idh">What could it cover?</div><div id="gvIdeas">${ideasHtml()}</div></div>`;
+    if (S.step === 1) return `<div class="gv-2">${field('to', 'Who’s it for?', { ph: 'Their name' })}${field('from', 'Who’s it from?', { ph: 'Your name(s)' })}</div>
+      <div class="gv-lbl">The occasion <em>optional</em></div><div class="gv-chips">${OCC.map(([k, t]) => `<button type="button" class="gv-chip ${S.occ === k ? 'sel' : ''}" data-occ="${k}">${t}</button>`).join('')}</div>
+      ${field('msg', 'Your message', { area: true, opt: true, ph: 'Write a few words for them' })}
+      <div class="gv-lbl">Choose a design</div><div class="gv-designs">${DESIGNS.map(([k, t]) => `<button type="button" class="gv-des ${S.design === k ? 'sel' : ''}" data-des="${k}" aria-label="${t} design"><span class="gv-sw d-${k}"></span>${t}</button>`).join('')}</div>`;
+    return `<div class="gv-send">${[['them', 'Email it to them', 'We send it to them, now or on the day you choose'], ['me', 'Email it to me', 'To forward, or print and put in a card']].map(([k, t, sub]) => `<button type="button" class="gv-opt ${S.send === k ? 'sel' : ''}" data-send="${k}"><span class="gv-r"></span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
+      ${S.send === 'them' ? `${field('toEmail', 'Their email address', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}
+        <div class="gv-lbl">When should it arrive?</div><div class="gv-chips">${[['now', 'Straight away'], ['date', 'On a date']].map(([k, t]) => `<button type="button" class="gv-chip ${S.when === k ? 'sel' : ''}" data-when="${k}">${t}</button>`).join('')}</div>
+        ${S.when === 'date' ? calHtml(maxDate) : ''}` : ''}
+      ${field('email', S.send === 'them' ? 'Your email, for the receipt' : 'Your email', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}`;
+  }
   function draw() {
-    const R = rules(), v = value(), maxDate = addMonths(today, R.months);
+    const R = rules(), v = value(), maxDate = addMonths(today, R.months), last = S.step === 2;
     root.innerHTML = `<div class="gv-grid">
       <div class="gv-left"><div class="gv-stick">${cardHtml()}<ul class="gv-perks"><li>Sent by email, straight away or on the day you choose</li><li>Valid for ${R.months} months, for spa days, treatments and stays</li><li>Spend it over more than one visit</li></ul></div></div>
       <div class="gv-right">
-        <div class="gv-step"><div class="gv-h"><span class="gv-n">1</span><h3>Choose an <em>amount</em></h3></div>
-          <div class="gv-amts" role="group" aria-label="Amount">${R.amounts.map(a => `<button type="button" class="gv-amt ${S.custom === '' && S.amt === a ? 'sel' : ''}" data-amt="${a}">${gbp(a)}</button>`).join('')}
-            <label class="gv-other ${S.custom !== '' ? 'sel' : ''}"><span>Other</span><i>£</i><input id="g_custom" inputmode="decimal" value="${esc(S.custom)}" placeholder="${R.min}–${R.max}" aria-label="Other amount"></label></div>
-          <p class="gv-err gv-amt-err" ${v && (v < R.min || v > R.max) ? '' : 'hidden'}>Please choose between ${gbp(R.min)} and ${gbp(R.max)}.</p>
-          <div class="gv-idbox"><div class="gv-idh">What could it cover?</div><div id="gvIdeas">${ideasHtml()}</div></div></div>
-        <div class="gv-step"><div class="gv-h"><span class="gv-n">2</span><h3>Make it <em>personal</em></h3></div>
-          <div class="gv-2">${field('to', 'Who’s it for?', { ph: 'Their name' })}${field('from', 'Who’s it from?', { ph: 'Your name(s)' })}</div>
-          <div class="gv-lbl">The occasion <em>optional</em></div><div class="gv-chips">${OCC.map(([k, t]) => `<button type="button" class="gv-chip ${S.occ === k ? 'sel' : ''}" data-occ="${k}">${t}</button>`).join('')}</div>
-          ${field('msg', 'Your message', { area: true, opt: true, ph: 'Write a few words for them' })}
-          <div class="gv-lbl">Choose a design</div><div class="gv-designs">${DESIGNS.map(([k, t]) => `<button type="button" class="gv-des ${S.design === k ? 'sel' : ''}" data-des="${k}" aria-label="${t} design"><span class="gv-sw d-${k}"></span>${t}</button>`).join('')}</div></div>
-        <div class="gv-step"><div class="gv-h"><span class="gv-n">3</span><h3>How should it <em>arrive</em>?</h3></div>
-          <div class="gv-send">${[['them', 'Email it to them', 'We send it to them, now or on the day you choose'], ['me', 'Email it to me', 'To forward, or print and put in a card']].map(([k, t, sub]) => `<button type="button" class="gv-opt ${S.send === k ? 'sel' : ''}" data-send="${k}"><span class="gv-r"></span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
-          ${S.send === 'them' ? `${field('toEmail', 'Their email address', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}
-            <div class="gv-lbl">When should it arrive?</div><div class="gv-chips">${[['now', 'Straight away'], ['date', 'On a date']].map(([k, t]) => `<button type="button" class="gv-chip ${S.when === k ? 'sel' : ''}" data-when="${k}">${t}</button>`).join('')}</div>
-            ${S.when === 'date' ? calHtml(maxDate) : ''}` : ''}
-          ${field('email', S.send === 'them' ? 'Your email, for the receipt' : 'Your email', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}</div>
-        <div class="gv-buy"><div><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></div><button type="button" class="btn btn-clay gv-go">Buy this voucher <span class="arrow">→</span></button></div>
+        <ol class="gv-stepper">${STEPS.map(([t], i) => `<li class="${i === S.step ? 'now' : i < S.step ? 'done' : ''}"><button type="button" data-step="${i}" ${i > S.step ? 'disabled' : ''}><i>${i < S.step ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol>
+        <div class="gv-step"><div class="gv-h"><h3>${STEPS[S.step][1]}</h3></div>${stepHtml(R, v, maxDate)}</div>
+        <div class="gv-nav">${S.step ? '<button type="button" class="gv-back">← Back</button>' : '<span></span>'}
+          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? 'Buy this voucher' : 'Continue'} <span class="arrow">→</span></button></div></div>
         <p class="gv-fine gv-buymsg" hidden></p>
       </div></div>`;
     wire();
@@ -113,37 +118,44 @@
   // typing only refreshes the preview and the ideas, so the cursor stays put
   function soft() {
     const v = value(), st = $('.gv-stick', root); if (st) st.firstElementChild.outerHTML = cardHtml();
-    $('#gvIdeas', root).innerHTML = ideasHtml(); $('#gvTot', root).textContent = v > 0 ? gbp(v) : '£—';
-    const R = rules(), er = $('.gv-amt-err', root); er.hidden = !(v && (v < R.min || v > R.max));
+    const id = $('#gvIdeas', root); if (id) id.innerHTML = ideasHtml(); $('#gvTot', root).textContent = v > 0 ? gbp(v) : '£—';
+    const R = rules(), er = $('.gv-amt-err', root); if (er) er.hidden = !(v && (v < R.min || v > R.max));
     const c = $('.gv-count', root); if (c) c.textContent = S.msg.length + '/200';
   }
 
   function wire() {
     $$('[data-amt]', root).forEach(b => b.onclick = () => { S.amt = +b.dataset.amt; S.custom = ''; draw(); });
-    const cu = $('#g_custom', root); cu.oninput = () => { S.custom = cu.value.replace(/[^\d.]/g, ''); $$('[data-amt]', root).forEach(b => b.classList.toggle('sel', S.custom === '' && +b.dataset.amt === S.amt)); cu.closest('.gv-other').classList.toggle('sel', S.custom !== ''); soft(); };
-    cu.onblur = () => { if (S.custom !== '' && !(+S.custom > 0)) { S.custom = ''; draw(); } };
+    const cu = $('#g_custom', root); if (cu) { cu.oninput = () => { S.custom = cu.value.replace(/[^\d.]/g, ''); $$('[data-amt]', root).forEach(b => b.classList.toggle('sel', S.custom === '' && +b.dataset.amt === S.amt)); cu.closest('.gv-other').classList.toggle('sel', S.custom !== ''); soft(); };
+      cu.onblur = () => { if (S.custom !== '' && !(+S.custom > 0)) { S.custom = ''; draw(); } }; }
     $$('[data-occ]', root).forEach(b => b.onclick = () => { const o = OCC.find(x => x[0] === b.dataset.occ), prev = OCC.find(x => x[0] === S.occ);
       if (S.occ === o[0]) { S.occ = ''; if (S.msg === o[2]) S.msg = ''; }
       else { if (!S.msg.trim() || (prev && S.msg === prev[2])) S.msg = o[2]; S.occ = o[0]; if (!S.designPicked) S.design = o[0] === 'christmas' ? 'winter' : 'sage'; }
       draw(); });
     $$('[data-des]', root).forEach(b => b.onclick = () => { S.design = b.dataset.des; S.designPicked = true; draw(); });
     $$('[data-send]', root).forEach(b => b.onclick = () => { S.send = b.dataset.send; draw(); });
-    $$('[data-when]', root).forEach(b => b.onclick = () => { S.when = b.dataset.when; if (S.when === 'date' && !S.sendOn) S.sendOn = ''; draw(); });
-    ['to', 'from', 'msg', 'toEmail', 'email', 'sendOn'].forEach(k => { const el = $('#g_' + k, root); if (el) el[k === 'sendOn' ? 'onchange' : 'oninput'] = () => { S[k] = el.value; el.closest('.gv-f').classList.remove('bad'); if (['to', 'from', 'msg'].includes(k)) soft(); }; });
+    $$('[data-when]', root).forEach(b => b.onclick = () => { S.when = b.dataset.when; draw(); });
+    ['to', 'from', 'msg', 'toEmail', 'email'].forEach(k => { const el = $('#g_' + k, root); if (el) el.oninput = () => { S[k] = el.value; el.closest('.gv-f').classList.remove('bad'); if (['to', 'from', 'msg'].includes(k)) soft(); }; });
     $$('[data-day],[data-qd]', root).forEach(b => b.onclick = () => { S.sendOn = b.dataset.day || b.dataset.qd; S.calM = S.sendOn.slice(0, 7); draw(); });
     $$('[data-calm]', root).forEach(b => b.onclick = () => { S.calM = b.dataset.calm; draw(); });
+    $$('[data-step]', root).forEach(b => b.onclick = () => { const n = +b.dataset.step; if (n < S.step) { S.step = n; draw(); top(); } });
+    const bk = $('.gv-back', root); if (bk) bk.onclick = () => { S.step--; draw(); top(); };
     $('.gv-go', root).onclick = go;
   }
+  // after changing step, bring the top of the form into view (just below the menu)
+  const top = () => { const r = $('.gv-stepper', root); if (r && r.getBoundingClientRect().top < 90) scrollTo({ top: scrollY + r.getBoundingClientRect().top - 150, behavior: 'smooth' }); };
 
+  // each step is checked before moving on; the last one opens the payment
   function go() {
     const R = rules(), v = value(), bad = [], msg = $('.gv-buymsg', root);
     $$('.gv-f.bad', root).forEach(x => x.classList.remove('bad'));
-    if (!(v >= R.min && v <= R.max)) { $('.gv-amt-err', root).hidden = false; bad.push($('.gv-amts', root)); }
-    const need = ['to', 'from', 'email'].concat(S.send === 'them' ? ['toEmail'].concat(S.when === 'date' ? ['sendOn'] : []) : []);
+    if (S.step === 0 && !(v >= R.min && v <= R.max)) { $('.gv-amt-err', root).hidden = false; bad.push($('.gv-amts', root)); }
+    const need = S.step === 1 ? ['to', 'from'] : S.step === 2 ? ['email'].concat(S.send === 'them' ? ['toEmail'].concat(S.when === 'date' ? ['sendOn'] : []) : []) : [];
     for (const k of need) { const ok = /email/i.test(k) ? okEmail(S[k]) : k === 'sendOn' ? (S.sendOn > today && S.sendOn <= addMonths(today, R.months)) : !!S[k].trim();
       if (!ok) { const f = $(`[data-fd="${k}"]`, root); f.classList.add('bad'); bad.push(f); } }
     if (bad.length) { msg.hidden = false; msg.textContent = 'Please check the highlighted parts.'; bad[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
-    msg.hidden = true; openPay();
+    msg.hidden = true;
+    if (S.step < 2) { S.step++; draw(); top(); const f = $('.gv-step input, .gv-step button', root); if (f && S.step === 1) setTimeout(() => { try { $('#g_to', root).focus({ preventScroll: true }); } catch (e) {} }, 50); return; }
+    openPay();
   }
 
   // ---- paying (Stripe test mode, like the booking checkout) ----
@@ -152,7 +164,7 @@
   box.innerHTML = '<div class="bk-box"><div class="bk-main"><div class="bk-body"></div><div class="bk-nav"></div></div><aside class="bk-side"></aside></div>';
   document.body.appendChild(box);
   const pb = $('.bk-body', box), pn = $('.bk-nav', box), ps = $('.bk-side', box);
-  const close = () => { box.classList.remove('on'); document.body.classList.remove('bk-open'); if (S.paid) { Object.assign(S, { paid: null, to: '', msg: '', occ: '', toEmail: '', sendOn: '', when: 'now' }); draw(); root.scrollIntoView({ behavior: 'smooth' }); } };
+  const close = () => { box.classList.remove('on'); document.body.classList.remove('bk-open'); if (S.paid) { Object.assign(S, { paid: null, step: 0, to: '', msg: '', occ: '', toEmail: '', sendOn: '', when: 'now' }); draw(); root.scrollIntoView({ behavior: 'smooth' }); } };
   box.addEventListener('click', e => { if (e.target === box) close(); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('on')) close(); });
   function openPay() { box.classList.add('on'); document.body.classList.add('bk-open'); payDraw(); }
