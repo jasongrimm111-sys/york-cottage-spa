@@ -109,6 +109,7 @@
   }
   function draw() {
     const R = rules(), v = value(), maxDate = addMonths(today, R.months), last = S.step === 3;
+    { const it = document.querySelector('.gv-intro'); if (it) it.hidden = !!S.paid; }   // the intro isn't needed on the thank-you (user 2026-11-30)
     if (S.paid) return doneView(R);
     root.innerHTML = `<div class="gv-grid">
       <div class="gv-left"><div class="gv-stick">${cardHtml()}<ul class="gv-perks"><li>Sent by email, straight away or on the day you choose</li><li>Valid for ${R.months} months, for spa days, treatments and stays</li><li>Spend it over more than one visit</li></ul></div></div>

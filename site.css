@@ -1858,3 +1858,5 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 /* gift voucher thank-you: the tick centred in the panel (user 2026-11-30); a printer beside "Print the voucher" */
 .gv-done2 .done-ico{margin:0 auto 18px}.gv-done2 h3,.gv-done2 h3 + .gv-fine{text-align:center}
 .gv-nav a.gv-back{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+
+.gv-intro[hidden]{display:none}
