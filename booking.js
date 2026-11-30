@@ -363,10 +363,21 @@
     body.querySelectorAll('[data-gostep]').forEach(b => b.onclick = () => { S.step = +b.dataset.gostep; draw(); });
     navView(); sideView(); sideWire(); wire(); save();
     const at = S.step + ':' + (S.tg || 0) + ':' + !!S.ref;  // only jump to the top on a new step or guest
-    if (at !== lastAt && S.ref) { lastAt = at;   // the confirmation always opens at its very top (user 2026-11-30), also after the page has settled
-      const up = () => { [body, $('.bk-main', box), box, side].forEach(x => { if (x) x.scrollTop = 0; }); if (PAGE) scrollTo({ top: 0, behavior: 'instant' }); };
-      up(); requestAnimationFrame(up); setTimeout(up, 120); setTimeout(up, 400); }
+    if (at !== lastAt && S.ref) { lastAt = at; toTop(); }
     if (at !== lastAt){ if (PAGE && lastAt) { const y = box.getBoundingClientRect().top + scrollY - 90; if (scrollY > y) scrollTo({ top: Math.max(0, y) }); } else { body.scrollTop = 0; $('.bk-main', box).scrollTop = 0; box.scrollTop = 0; side.scrollTop = 0; } lastAt = at; }
+  }
+
+  // the confirmation always opens at its very top (user 2026-11-30). A phone can still be gliding from a swipe, or the page can move
+  // as the long payment step disappears, so it's held there for a moment, and let go as soon as the guest scrolls.
+  function toTop(){
+    const html = document.documentElement, was = html.style.scrollBehavior; html.style.scrollBehavior = 'auto';
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    const up = () => { [body, $('.bk-main', box), box, side].forEach(x => { if (x && x.scrollTop) x.scrollTop = 0; }); if (PAGE) { scrollTo(0, 0); html.scrollTop = 0; document.body.scrollTop = 0; } };
+    let on = true; const t0 = Date.now(), evs = ['wheel', 'touchmove', 'keydown', 'mousedown'], stop = () => { if (!on || Date.now() - t0 < 250) return; end(); };
+    const end = () => { on = false; html.style.scrollBehavior = was; evs.forEach(e => removeEventListener(e, stop)); };
+    evs.forEach(e => addEventListener(e, stop, { passive: true }));
+    const tick = () => { if (!on) return; up(); if (Date.now() - t0 < 1500) requestAnimationFrame(tick); else end(); };
+    up(); requestAnimationFrame(tick); setTimeout(() => { if (on) up(); }, 600);
   }
 
   const TYPE_NAMES = { Spa:'Spa day', Treat:'Treatments only', Stay:'Spa break', House:'Whole house' };

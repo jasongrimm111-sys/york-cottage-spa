@@ -166,7 +166,10 @@
     if (S.step < 3) { S.step++; draw(); top(); const f = $('.gv-step input, .gv-step button', root); if (f && S.step === 1) setTimeout(() => { try { $('#g_to', root).focus({ preventScroll: true }); } catch (e) {} }, 50); return; }
     // the payment (test mode): CONNECT to Stripe through the receiver, as noted at the top
     const g = $('.gv-go', root); g.disabled = true; g.innerHTML = '<span class="spin"></span> Processing…';
-    setTimeout(() => { S.paid = { code: 'YCV-' + Math.random().toString(36).slice(2, 8).toUpperCase(), sold: today }; draw(); top(); }, 1200);
+    setTimeout(() => { S.paid = { code: 'YCV-' + Math.random().toString(36).slice(2, 8).toUpperCase(), sold: today }; draw();
+      // the thank-you opens at the top, held there for a moment in case the page is still moving
+      const h = document.documentElement, was = h.style.scrollBehavior, t0 = Date.now(); let on = true; h.style.scrollBehavior = 'auto'; const let_go = () => { if (Date.now() - t0 > 250) on = false; }; ['wheel', 'touchmove'].forEach(e => addEventListener(e, let_go, { passive: true, once: false }));
+      const tick = () => { if (on && Date.now() - t0 < 1500) { scrollTo(0, 0); requestAnimationFrame(tick); } else { h.style.scrollBehavior = was; ['wheel', 'touchmove'].forEach(e => removeEventListener(e, let_go)); } }; tick(); }, 1200);
   }
   // after paying: the thank-you, in the same panel, with the finished voucher alongside
   function doneView(R) {
