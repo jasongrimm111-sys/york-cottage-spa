@@ -1682,3 +1682,4 @@ input.em-bad{border-color:#c8574a!important;box-shadow:0 0 0 3px rgba(200,87,74,
 }
 body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its place */
 .gv-pay .bk-side .gv-card{aspect-ratio:auto;min-height:0}.gv-pay .bk-side .gv-who{margin-top:14px}.gv-pay .bk-side .gv-msg{-webkit-line-clamp:2}
+.gv-buy{position:static;box-shadow:none}   /* only at the end of the form, not floating over the page (user 2026-11-30) */
