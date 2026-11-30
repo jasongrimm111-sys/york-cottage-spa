@@ -106,8 +106,8 @@
     root.innerHTML = `<div class="gv-grid">
       <div class="gv-left"><div class="gv-stick">${cardHtml()}<ul class="gv-perks"><li>Sent by email, straight away or on the day you choose</li><li>Valid for ${R.months} months, for spa days, treatments and stays</li><li>Spend it over more than one visit</li></ul></div></div>
       <div class="gv-right">
-        <ol class="gv-stepper">${STEPS.map(([t], i) => `<li class="${i === S.step ? 'now' : i < S.step ? 'done' : ''}"><button type="button" data-step="${i}" ${i > S.step ? 'disabled' : ''}><i>${i < S.step ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol>
-        <div class="gv-step"><div class="gv-h"><h3>${STEPS[S.step][1]}</h3></div>${stepHtml(R, v, maxDate)}</div>
+        
+        <div class="gv-step"><ol class="gv-stepper">${STEPS.map(([t], i) => `<li class="${i === S.step ? 'now' : i < S.step ? 'done' : ''}"><button type="button" data-step="${i}" ${i > S.step ? 'disabled' : ''}><i>${i < S.step ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol><div class="gv-h"><h3>${STEPS[S.step][1]}</h3></div>${stepHtml(R, v, maxDate)}</div>
         <div class="gv-nav">${S.step ? '<button type="button" class="gv-back">← Back</button>' : '<span></span>'}
           <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? 'Buy this voucher' : 'Continue'} <span class="arrow">→</span></button></div></div>
         <p class="gv-fine gv-buymsg" hidden></p>

@@ -1787,3 +1787,7 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 .gv-step .gv-cal{background:var(--paper)}
 @media (max-width:560px){.gv-step{padding:22px 18px 18px}.gv-nav{padding:14px 16px}}
 .gv-step .gv-amt.sel,.gv-step .gv-chip.sel{background:var(--forest);color:var(--cream)}
+.gv-step .gv-stepper{margin:-8px -30px 22px;padding:0 20px 16px;border-bottom:1px solid var(--line)}   /* the steps sit inside the panel (user 2026-11-30) */
+@media (max-width:560px){.gv-step .gv-stepper{margin:-6px -18px 18px;padding:0 8px 12px}}
+@media (max-width:560px){.gv-step .gv-stepper{flex-wrap:nowrap;gap:2px}.gv-stepper li + li::before{width:8px;margin-right:2px}.gv-stepper button{font-size:12.5px;gap:5px;padding:6px 4px 6px 2px}.gv-stepper i{width:20px;height:20px;font-size:11px}}
+@media (min-width:901px){.gv-grid{gap:36px}.gv-stick{max-width:500px;margin-left:0}.gv-val{font-size:54px}.gv-top i{font-size:21px}.gv-who{font-size:20px}.gv-msg{font-size:17px}.gv-lotus{width:270px}}   /* a bigger voucher, next to the steps (user 2026-11-30) */
