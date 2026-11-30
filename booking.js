@@ -700,23 +700,8 @@
       ${!pr.now ? `<div class="notice vc-covers"><b>Nothing to pay today.</b> Your gift voucher covers ${pr.bal ? 'today’s deposit' : 'the full price'}${pr.voucherLeft > 0 ? `, and ${gbp(pr.voucherLeft)} stays on it for next time` : ''}.${pr.bal ? ` The balance of ${gbp(pr.bal)} is due by ${nice(pr.balDue, { year:'numeric' })}.` : ''}</div>` : `<div class="stripe">
         <div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
         <!-- CONNECT: replace this mock with the real Stripe Payment Element (stripe.elements({ clientSecret }).create('payment')).
-             Card details then go straight to Stripe and never touch this page. Klarna is enabled in the Stripe dashboard. -->
-        <div class="pm-tabs" role="tablist">
-          <button class="pm ${S.pm === 'card' ? 'sel' : ''}" data-pm="card" role="tab"><svg width="22" height="16" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="1" y="1" width="22" height="14" rx="2.5"/><path d="M1 5.5h22M5 11h4"/></svg>Card</button>
-          <button class="pm ${S.pm === 'klarna' ? 'sel' : ''}" data-pm="klarna" role="tab"><span class="klarna-logo">Klarna.</span>Pay in 3</button>
-        </div>
-        ${S.pm === 'klarna' ? `
-        <div class="klarna-box">
-          <p><b>Pay in 3 interest-free instalments</b></p>
-          <div class="k-plan">${[0, 1, 2].map(i => `<div><i class="${i === 0 ? 'now' : ''}"></i><b>${gbp(i < 2 ? Math.floor(pr.now / 3 * 100) / 100 : Math.round((pr.now - 2 * Math.floor(pr.now / 3 * 100) / 100) * 100) / 100)}</b><small>${i === 0 ? 'Today' : 'In ' + (i * 30) + ' days'}</small></div>`).join('')}</div>
-          <p class="k-small">You’ll be taken to Klarna to confirm. No interest or fees when you pay on time. Subject to Klarna’s approval.</p>
-        </div>` : `
-        <div class="card-form">
-          <label>Card number<input value="4242 4242 4242 4242" readonly tabindex="-1"><span class="brands"><i>VISA</i><i>MC</i><i>AMEX</i></span></label>
-          <div class="cf-2"><label>Expiry<input value="12 / 34" readonly tabindex="-1"></label><label>CVC<input value="123" readonly tabindex="-1"></label></div>
-          <div class="cf-2"><label>Country<input value="United Kingdom" readonly tabindex="-1"></label><label>Postcode<input value="NN29 7NN" readonly tabindex="-1"></label></div>
-          <p class="k-small">Test mode: this uses Stripe’s test card, so you can’t enter a real card and nothing is charged.</p>
-        </div>`}
+             Card details then go straight to Stripe and never touch this page. Klarna, PayPal, Apple Pay and Google Pay are turned on in the Stripe dashboard (see paymethods.js). -->
+        ${window.YCPay ? YCPay.tabs(S.pm) + YCPay.panel(S.pm, pr.now) : ''}
         <div class="lock"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Payments are encrypted and processed securely by Stripe.</div>
       </div>`}</div>
 `;
@@ -772,7 +757,7 @@
   function doneView(){
     const p = P[S.p], ask = p.kind === 'ask', pr = price(), stay = !!p.rule;
     const paidLine = S.paid && S.paid.voucher ? `${gbp(S.paid.voucher.amount)} from gift voucher ${esc(S.paid.voucher.code)}${S.paid.voucher.left > 0 ? ` (${gbp(S.paid.voucher.left)} left on it)` : ''}` : '';
-    const paid = S.paid && S.paid.amount ? (S.paid.method === 'klarna' ? `${gbp(Math.floor(S.paid.amount / 3 * 100) / 100)} (first of 3 Klarna payments)` : `${gbp(S.paid.amount)} by card`) : '';
+    const paid = S.paid && S.paid.amount ? (window.YCPay ? YCPay.paidLine(S.paid.method, S.paid.amount) : `${gbp(S.paid.amount)} by card`) : '';
     // your booking
     const book = [{ l: 'Booking', v: p.name + (S.len && lens().length > 1 ? ' · ' + (S.len === 'full' ? 'Full day' : 'Half day') : '') },
       { l: endDate() ? 'Dates' : 'Date', v: endDate() ? `${nice(S.date)} → ${nice(endDate(), { year: 'numeric' })} · ${S.nights} night${S.nights > 1 ? 's' : ''}` : nice(S.date, { year: 'numeric' }) },
@@ -838,7 +823,7 @@
   function navView(){
     if (S.ref){ nav.innerHTML = '<span></span><button class="bk-close">Close</button>'; $('.bk-close', nav).onclick = close; return; }
     const last = S.step === LAST, ask = S.p && P[S.p].kind === 'ask', pr = price();
-    const label = last ? (ask ? 'Send request' : !pr.now ? 'Confirm booking' : S.pm === 'klarna' ? 'Continue with Klarna' : `Pay ${gbp(pr.now)}`) : S.step === CHOICES && S.tg < S.guests - 1 ? `Next: ${esc(gName(S.tg + 1).split(' ')[0])}` : 'Continue';
+    const label = last ? (ask ? 'Send request' : !pr.now ? 'Confirm booking' : window.YCPay ? YCPay.button(S.pm, pr.now) : `Pay ${gbp(pr.now)}`) : S.step === CHOICES && S.tg < S.guests - 1 ? `Next: ${esc(gName(S.tg + 1).split(' ')[0])}` : 'Continue';
     nav.innerHTML = `<span class="bk-msg"></span>${PAGE ? '' : '<button class="bk-close" title="Your choices are saved">Close</button>'}${S.step ? '<button class="back">← Back</button>' : ''}<button class="btn btn-solid go">${S.paying ? '<span class="spin"></span> ' + (S.pm === 'klarna' && !ask ? 'Opening Klarna…' : 'Processing…') : label + ' <span class="arrow">→</span>'}</button>`;
   }
 

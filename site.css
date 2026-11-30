@@ -1804,3 +1804,19 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 .gv-done2 h3{font-size:30px;margin:14px 0 4px}.gv-done2 .next{margin-top:16px}
 .gv-go:disabled{opacity:.8;cursor:default}
 @media (max-width:560px){.gv-sum li{grid-template-columns:84px 1fr auto;padding:10px 12px;font-size:14px}}
+/* more ways to pay (user 2026-11-30): card, Apple Pay, Google Pay, PayPal, PayPal Pay in 3, Klarna */
+.pm-tabs.pm-6{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pm-6 .pm{flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px;color:#30313d}
+.pm-6 .pm.sel{color:#30313d}
+.pm-t b{display:block;font-size:13px;font-weight:600}.pm-t small{display:block;font-size:11.5px;color:#6b7385;font-weight:400}
+.pm-logo{display:inline-flex;align-items:center;gap:3px;font-weight:700;font-size:13px;line-height:1;height:20px}
+.pm-apple{background:#000;color:#fff;border-radius:5px;padding:0 7px}
+.pm-google{border:1px solid #dadce0;border-radius:5px;padding:0 7px;color:#3c4043;background:#fff}
+.pm-paypal{font-style:italic;font-weight:800;font-size:14px}.pm-paypal b{color:#003087}.pm-paypal i{color:#0070e0}
+.pp-box,.wallet-box{border:1px solid #e0e0e6;border-radius:10px;padding:14px 16px;background:#fff;margin-bottom:6px}
+.pp-box > p:first-child{margin:0 0 4px}
+.k-plan.pp i{border-color:#0070e0}.k-plan.pp i.now{background:#0070e0}
+.wallet-btn{display:flex;align-items:center;justify-content:center;gap:4px;height:46px;border-radius:8px;font-weight:600;font-size:18px;margin-bottom:10px}
+.wb-apple{background:#000;color:#fff}.wb-apple .pm-logo{font-size:18px;height:auto}.wb-apple svg{width:16px;height:19px}
+.wb-google{background:#000;color:#fff}
+@media (max-width:560px){.pm-tabs.pm-6{grid-template-columns:repeat(2,minmax(0,1fr))}.pm-6 .pm{flex-direction:column;align-items:flex-start}}

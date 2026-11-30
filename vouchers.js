@@ -99,9 +99,7 @@
       return `<div class="gv-pay2"><ul class="gv-sum">${[['Gift voucher', gbp(v), 0], ['For', esc(S.to), 1], ['From', esc(S.from), 1], S.msg.trim() && ['Message', esc(S.msg.trim()), 1], ['Design', esc((DESIGNS.find(d => d[0] === S.design) || [, ''])[1]), 1], ['Sent to', arrive, 2], S.send === 'them' && ['Receipt to', esc(S.email), 2]].filter(Boolean)
           .map(([a, b, st]) => `<li><span>${a}</span><b>${b}</b>${st ? `<button type="button" class="gv-chg" data-go="${st}">Change</button>` : ''}</li>`).join('')}</ul>
         <div class="stripe"><div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
-          <div class="pm-tabs"><button type="button" class="pm ${S.pm === 'card' ? 'sel' : ''}" data-pm="card">Card</button><button type="button" class="pm ${S.pm === 'klarna' ? 'sel' : ''}" data-pm="klarna"><span class="klarna-logo">Klarna.</span>Pay in 3</button></div>
-          ${S.pm === 'card' ? `<div class="card-form"><label>Card number<input value="4242 4242 4242 4242" readonly tabindex="-1"></label><div class="cf-2"><label>Expiry<input value="12 / 34" readonly tabindex="-1"></label><label>CVC<input value="123" readonly tabindex="-1"></label></div><p class="k-small">Test mode: Stripe’s test card is used and nothing is charged.</p></div>`
-            : `<div class="klarna-box"><p><b>3 interest-free payments of ${gbp(Math.round(v / 3 * 100) / 100)}</b></p><p class="k-small">You’ll confirm with Klarna. Subject to approval.</p></div>`}</div>
+          ${window.YCPay ? YCPay.tabs(S.pm) + YCPay.panel(S.pm, v) : ''}</div>
         <p class="gv-fine">Valid for ${R.months} months from today. Gift vouchers can’t be refunded or exchanged for cash.</p></div>`; }
     return `<div class="gv-send">${[['them', 'Email it to them', 'We send it to them, now or on the day you choose'], ['me', 'Email it to me', 'To forward, or print and put in a card']].map(([k, t, sub]) => `<button type="button" class="gv-opt ${S.send === k ? 'sel' : ''}" data-send="${k}"><span class="gv-r"></span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
       ${S.send === 'them' ? `${field('toEmail', 'Their email address', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}
@@ -118,7 +116,7 @@
         
         <div class="gv-step"><ol class="gv-stepper">${STEPS.map(([t], i) => `<li class="${i === S.step ? 'now' : i < S.step ? 'done' : ''}"><button type="button" data-step="${i}" ${i > S.step ? 'disabled' : ''}><i>${i < S.step ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol><div class="gv-h"><h3>${STEPS[S.step][1]}</h3></div>${stepHtml(R, v, maxDate)}</div>
         <div class="gv-nav">${S.step ? '<button type="button" class="gv-back">← Back</button>' : '<span></span>'}
-          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? (S.pm === 'klarna' ? 'Continue with Klarna' : 'Pay ' + gbp(v)) : S.step === 2 ? 'Continue to pay' : 'Continue'} <span class="arrow">→</span></button></div></div>
+          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? (window.YCPay ? YCPay.button(S.pm, v) : 'Pay ' + gbp(v)) : S.step === 2 ? 'Continue to pay' : 'Continue'} <span class="arrow">→</span></button></div></div>
         <p class="gv-fine gv-buymsg" hidden></p>
       </div></div>`;
     wire();
