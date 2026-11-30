@@ -36,8 +36,13 @@
   h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(30px,4vw,40px);margin:4px 0 6px;line-height:1.1}
   section.v > p{color:var(--muted);margin:0 0 18px;max-width:760px}
   video{width:100%;height:auto;display:block;border-radius:14px;background:#1f2721;aspect-ratio:16/9}
-  ul.covers{columns:2;gap:28px;margin:18px 0 0;padding-left:18px;color:var(--muted);font-size:15px}
-  ul.covers li{margin:2px 0;break-inside:avoid}
+  .jump{font:700 13px Manrope,system-ui,sans-serif;letter-spacing:.04em;color:var(--muted);margin:20px 0 10px}
+  .chapters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+  .chapters button{width:100%;height:100%;text-align:left;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:11px 13px;font:600 14.5px/1.35 Manrope,system-ui,sans-serif;cursor:pointer;display:flex;gap:10px;align-items:baseline;min-height:46px}
+  .chapters button:hover{border-color:var(--clay)}.chapters button:focus-visible{outline:2px solid var(--forest);outline-offset:2px}
+  .chapters button.on{background:var(--forest);border-color:var(--forest);color:#fff}
+  .chapters span{font-variant-numeric:tabular-nums;font-size:13px;font-weight:700;color:#8f5a3f;min-width:34px;flex:none}.chapters button.on span{color:#e8c3a6}
+  @media (max-width:980px){.chapters{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:720px){.chapters{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:420px){.chapters button{font-size:14px;padding:10px 11px;gap:8px}}
   /* rules (from the admin's Rules page) */
   .rules-intro{color:var(--muted);margin:0 0 18px;max-width:780px}
   .card{background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:20px 22px}
@@ -62,7 +67,7 @@
   .note{background:var(--paper);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--muted)}
   footer{text-align:center;color:var(--muted);font-size:14px;padding:0 20px 40px}
   footer a{color:var(--clay)}
-  @media (max-width:640px){section.v{padding:16px;border-radius:16px}ul.covers{columns:1}header{padding:40px 16px 36px}main{padding:24px 16px 50px}.pane{gap:26px}.card{padding:16px}.rl-tbl td:first-child{white-space:normal}}
+  @media (max-width:640px){section.v{padding:16px;border-radius:16px}header{padding:40px 16px 36px}main{padding:24px 16px 50px}.pane{gap:26px}.card{padding:16px}.rl-tbl td:first-child{white-space:normal}}
 </style>
 </head>
 <body>
@@ -82,27 +87,17 @@
       <span class="num">Video 1 · about 10 minutes</span>
       <h2>The admin platform</h2>
       <p>Shown with sample guests (no real customer details). Covers running the day, calendars, bookings and the booking types, staff and cover, guests, emails, marketing, gift vouchers, the booking sites (Beds24), prices and the rules.</p>
-      <video controls preload="metadata" playsinline poster="admin-poster.jpg?v=301530"><source src="admin-walkthrough.mp4?v=301530" type="video/mp4">Your browser can’t play this video. <a href="admin-walkthrough.mp4">Download it</a>.</video>
-      <ul class="covers">
-        <li>Day View, therapists’ days and To do</li><li>Consultation forms: handing the iPad to the guest</li>
-        <li>Work calendar, week view and room bookings</li><li>Bookings, the booking page and the message log</li>
-        <li>Taking a booking by phone: half or full day, “just for this group”</li><li>Booking types and the waitlist</li>
-        <li>Staff, rota and cover for busy days</li><li>Time off, sickness, support messages and customers</li>
-        <li>Email guests: templates, pictures (or AI), who gets it, results</li><li>Gift vouchers: the voucher and its emails, resending, taking it off a bill, selling one</li><li>Booking sites through Beds24: prices, what we send, a Booking.com booking and its welcome email</li><li>Split the bill: who has paid their share</li><li>Email log: delivered and opened, emails not getting through, fixing the address and resending</li><li>Ways to pay, switched on and off</li><li>Discount codes and reports</li>
-        <li>Sessions, treatments, gallery and automatic emails</li><li>Rules → Prices, and the price settings</li>
-      </ul>
+      <video id="v-admin" controls preload="metadata" playsinline poster="admin-poster.jpg?v=301530"><source src="admin-walkthrough.mp4?v=301530" type="video/mp4">Your browser can’t play this video. <a href="admin-walkthrough.mp4">Download it</a>.</video>
+      <h3 class="jump">Jump to a section</h3>
+      <ul class="chapters" data-for="v-admin" aria-label="Sections of the admin video"><li><button type="button" data-t="0.0"><span>0:00</span>Introduction</button></li><li><button type="button" data-t="4.0"><span>0:04</span>Signing in</button></li><li><button type="button" data-t="15.4"><span>0:15</span>Day View</button></li><li><button type="button" data-t="40.4"><span>0:40</span>Consultation forms (iPad)</button></li><li><button type="button" data-t="62.4"><span>1:02</span>Days ahead and To do</button></li><li><button type="button" data-t="77.1"><span>1:17</span>Calendars and rooms</button></li><li><button type="button" data-t="101.1"><span>1:41</span>Bookings</button></li><li><button type="button" data-t="119.1"><span>1:59</span>Emails guests receive</button></li><li><button type="button" data-t="179.1"><span>2:59</span>Booking by phone</button></li><li><button type="button" data-t="196.1"><span>3:16</span>Booking types, waitlist</button></li><li><button type="button" data-t="212.1"><span>3:32</span>Staff, rota and cover</button></li><li><button type="button" data-t="252.1"><span>4:12</span>Support and customers</button></li><li><button type="button" data-t="266.1"><span>4:26</span>Marketing emails</button></li><li><button type="button" data-t="328.1"><span>5:28</span>Gift vouchers</button></li><li><button type="button" data-t="405.1"><span>6:45</span>Split the bill</button></li><li><button type="button" data-t="414.1"><span>6:54</span>Email log</button></li><li><button type="button" data-t="451.1"><span>7:31</span>Ways to pay</button></li><li><button type="button" data-t="458.1"><span>7:38</span>Booking sites (Beds24)</button></li><li><button type="button" data-t="513.1"><span>8:33</span>Discounts and reports</button></li><li><button type="button" data-t="531.1"><span>8:51</span>Sessions and treatments</button></li><li><button type="button" data-t="559.1"><span>9:19</span>Rules and prices</button></li><li><button type="button" data-t="591.1"><span>9:51</span>Settings</button></li></ul>
     </section>
     <section class="v">
       <span class="num">Video 2 · about 9 minutes</span>
       <h2>The website &amp; booking</h2>
       <p>A tour of the website, then a booking for each type: a spa day for two, a spa break for six, treatments only and the whole house. Then buying a gift voucher, and what a guest who booked on Booking.com sees. Payments are in test mode, so nothing was charged.</p>
-      <video controls preload="metadata" playsinline poster="website-poster.jpg?v=301530"><source src="website-walkthrough.mp4?v=301530" type="video/mp4">Your browser can’t play this video. <a href="website-walkthrough.mp4">Download it</a>.</video>
-      <ul class="covers">
-        <li>Home page, spa days and stays</li><li>The comparison table and “just for your group”</li>
-        <li>Spa day: choosing what’s included and how long</li><li>Spa break for six: arrival and departure, 10% group discount</li>
-        <li>Treatments only: days with treatment time</li><li>Whole house: Friday and Saturday, 50% deposit</li>
-        <li>Each guest’s treatments and times</li><li>Details, review and payment</li><li>Gift voucher codes, what’s paid today, and splitting the bill, and every way to pay: card, Apple Pay, Google Pay, Pay by bank, PayPal and Klarna</li><li>Gift vouchers: any amount, a message, a design and the day it arrives, then the gift email and receipt</li><li>Booked on Booking.com: the welcome email and adding treatments</li>
-      </ul>
+      <video id="v-site" controls preload="metadata" playsinline poster="website-poster.jpg?v=301530"><source src="website-walkthrough.mp4?v=301530" type="video/mp4">Your browser can’t play this video. <a href="website-walkthrough.mp4">Download it</a>.</video>
+      <h3 class="jump">Jump to a section</h3>
+      <ul class="chapters" data-for="v-site" aria-label="Sections of the website video"><li><button type="button" data-t="0.0"><span>0:00</span>Introduction</button></li><li><button type="button" data-t="4.2"><span>0:04</span>Tour of the website</button></li><li><button type="button" data-t="57.2"><span>0:57</span>Booking a spa day</button></li><li><button type="button" data-t="131.2"><span>2:11</span>Codes and vouchers</button></li><li><button type="button" data-t="142.2"><span>2:22</span>Split the bill</button></li><li><button type="button" data-t="152.2"><span>2:32</span>Every way to pay</button></li><li><button type="button" data-t="197.2"><span>3:17</span>Booking a spa break</button></li><li><button type="button" data-t="298.2"><span>4:58</span>Treatments only</button></li><li><button type="button" data-t="367.2"><span>6:07</span>The whole house</button></li><li><button type="button" data-t="441.2"><span>7:21</span>Buying a gift voucher</button></li><li><button type="button" data-t="506.2"><span>8:26</span>Gift voucher emails</button></li><li><button type="button" data-t="528.2"><span>8:48</span>Booking.com (Beds24)</button></li></ul>
     </section>
   </div>
   <div class="pane" id="pane-rules" role="tabpanel" hidden>
@@ -167,6 +162,17 @@
       if (!keepScroll) window.scrollTo({ top: document.querySelector('.tabs').offsetTop, behavior: 'smooth' });
     }
     tabs.forEach(t => t.addEventListener('click', e => { e.preventDefault(); history.replaceState(null, '', '#' + t.dataset.tab); show(t.dataset.tab); }));
+    // sections: jump to a point in the video, and show where it's up to
+    document.querySelectorAll('.chapters').forEach(list => {
+      const v = document.getElementById(list.dataset.for), bs = [...list.querySelectorAll('button')];
+      const mark = t => { let on = 0; bs.forEach((x, i) => { if (t >= +x.dataset.t - 0.05) on = i; }); bs.forEach((x, i) => { x.classList.toggle('on', i === on); if (i === on) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); }); };
+      bs.forEach(x => x.addEventListener('click', () => {
+        document.querySelectorAll('video').forEach(o => { if (o !== v) o.pause(); });
+        v.currentTime = +x.dataset.t; v.play().catch(() => {}); mark(+x.dataset.t);
+        const r = v.getBoundingClientRect(); if (r.top < 70 || r.bottom > innerHeight) window.scrollTo({ top: scrollY + r.top - 80, behavior: 'smooth' });
+      }));
+      v.addEventListener('timeupdate', () => mark(v.currentTime)); v.addEventListener('seeked', () => mark(v.currentTime));
+    });
     const h = location.hash.slice(1);
     if (h === 'rules' || h.startsWith('rl-')) { show('rules', true); if (h.startsWith('rl-')) setTimeout(() => document.getElementById(h)?.scrollIntoView(), 50); }
   })();
