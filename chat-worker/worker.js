@@ -76,7 +76,7 @@ export default {
       let text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
       const book = (text.match(/\[book:(day|access|break|treat|house)\]/) || [])[1] || null;
       const needsHuman = /\[human\]/.test(text);
-      text = text.replace(/\[(book:\w+|human)\]/g, "").trim();
+      text = text.replace(/\[(book:\w+|human)\]/g, "").replace(/[*_]{2}/g, "").trim();
       return Response.json({ reply: text, book, needsHuman }, { headers: cors });
     } catch (err) {
       if (err instanceof Anthropic.RateLimitError) return Response.json({ error: "Busy" }, { status: 429, headers: cors });
