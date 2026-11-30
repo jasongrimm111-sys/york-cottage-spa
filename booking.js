@@ -765,10 +765,12 @@
     try { await stripeReady(); } catch (e) { box.innerHTML = '<p class="k-small">We couldn’t load the secure payment form. Please check your connection and try again.</p>'; return; }
     const pk = L.cfg.payments.stripePk;
     if (!LP.stripe || LP.key !== pk) { LP.stripe = window.Stripe(pk); LP.key = pk; LP.elements = null; }
+    if (!LP.types) LP.types = await fetch(L.cfg.consult.endpoint.replace(/\/$/, '') + '/pay-methods').then(r => r.json()).catch(() => ({ types: ['card'], wallets: {} }));
+    if (!$('#pe', body)) return;
     if (!LP.elements) {
-      LP.elements = LP.stripe.elements({ mode: 'payment', amount: amt, currency: 'gbp', fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap' }],
+      LP.elements = LP.stripe.elements({ mode: 'payment', amount: amt, currency: 'gbp', paymentMethodTypes: LP.types.types, fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap' }],
         appearance: { theme: 'stripe', variables: { colorPrimary: '#2f3b32', colorText: '#23281f', fontFamily: 'Manrope, system-ui, sans-serif', borderRadius: '10px' } } });
-      LP.pe = LP.elements.create('payment', { layout: { type: 'tabs' }, defaultValues: { billingDetails: { name: [S.d.first, S.d.last].filter(Boolean).join(' '), email: S.d.email || '' } } });
+      LP.pe = LP.elements.create('payment', { layout: { type: 'tabs' }, wallets: LP.types.wallets || {}, defaultValues: { billingDetails: { name: [S.d.first, S.d.last].filter(Boolean).join(' '), email: S.d.email || '' } } });
     } else LP.elements.update({ amount: amt });
     if (!$('#pe', body)) return;   // redrawn while Stripe was loading
     try { LP.pe.unmount(); } catch (e) {}

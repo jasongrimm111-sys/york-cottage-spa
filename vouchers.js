@@ -99,13 +99,48 @@
       return `<div class="gv-pay2"><ul class="gv-sum">${[['Gift voucher', gbp(v), 0], ['For', esc(S.to), 1], ['From', esc(S.from), 1], S.msg.trim() && ['Message', esc(S.msg.trim()), 1], ['Design', esc((DESIGNS.find(d => d[0] === S.design) || [, ''])[1]), 1], ['Sent to', arrive, 2], S.send === 'them' && ['Receipt to', esc(S.email), 2]].filter(Boolean)
           .map(([a, b, st]) => `<li><span>${a}</span><b>${b}</b>${st ? `<button type="button" class="gv-chg" data-go="${st}">Change</button>` : ''}</li>`).join('')}</ul>
         <div class="stripe"><div class="stripe-top"><span class="stripe-test">Test mode</span><span>Powered by <b>stripe</b></span></div>
-          ${window.YCPay ? YCPay.tabs(S.pm = YCPay.ok(S.pm)) + YCPay.panel(S.pm, v) : ''}</div>
+          ${live() ? `<div id="gpe" class="pe-box"><p class="gv-fine">Loading the secure payment form…</p></div>${vTest() ? '<p class="gv-fine pe-test">Test mode: use card 4242 4242 4242 4242 with any future date and any 3 digits. No money is taken.</p>' : ''}` : window.YCPay ? YCPay.tabs(S.pm = YCPay.ok(S.pm)) + YCPay.panel(S.pm, v) : ''}</div>
         <p class="gv-fine">Valid for ${R.months} months from today. Gift vouchers can’t be refunded or exchanged for cash.</p></div>`; }
     return `<div class="gv-send">${[['them', 'Email it to them', 'We send it to them, now or on the day you choose'], ['me', 'Email it to me', 'To forward, or print and put in a card']].map(([k, t, sub]) => `<button type="button" class="gv-opt ${S.send === k ? 'sel' : ''}" data-send="${k}"><span class="gv-r"></span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
       ${S.send === 'them' ? `${field('toEmail', 'Their email address', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}
         <div class="gv-lbl">When should it arrive?</div><div class="gv-chips">${[['now', 'Straight away'], ['date', 'On a date']].map(([k, t]) => `<button type="button" class="gv-chip ${S.when === k ? 'sel' : ''}" data-when="${k}">${t}</button>`).join('')}</div>
         ${S.when === 'date' ? calHtml(maxDate) : ''}` : ''}
       ${field('email', S.send === 'them' ? 'Your email, for the receipt' : 'Your email', { type: 'email', wide: true, ph: 'name@example.com', err: 'Please enter a valid email address' })}`;
+  }
+  // real payments (2026-11-30): Stripe's own form, with the ways to pay set in the Management System; the booking server checks
+  // the order, takes the payment, and the booking job makes the voucher and sends its emails
+  const VL = { stripe: null, elements: null, pe: null, types: null, load: null };
+  const ep = () => ((cfg.consult || {}).endpoint || '').replace(/\/$/, '');
+  const live = () => !!(((cfg.payments || {}).stripePk) && ep());
+  const vTest = () => /^pk_test_/.test((cfg.payments || {}).stripePk || '');
+  const stripeReady = () => window.Stripe ? Promise.resolve() : VL.load || (VL.load = new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://js.stripe.com/v3/'; sc.onload = res; sc.onerror = () => { VL.load = null; rej(new Error('Stripe')); }; document.head.appendChild(sc); }));
+  async function mountV() {
+    const box = $('#gpe', root), amt = Math.round(value() * 100); if (!box || amt <= 0) return;
+    try { await stripeReady(); if (!VL.types) VL.types = await fetch(ep() + '/pay-methods').then(r => r.json()).catch(() => ({ types: ['card'], wallets: {} })); }
+    catch (e) { box.innerHTML = '<p class="gv-fine">We couldn’t load the secure payment form. Please check your connection and try again.</p>'; return; }
+    if (!VL.stripe) VL.stripe = window.Stripe(cfg.payments.stripePk);
+    if (!VL.elements) { VL.elements = VL.stripe.elements({ mode: 'payment', amount: amt, currency: 'gbp', paymentMethodTypes: VL.types.types, fonts: [{ cssSrc: 'https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap' }],
+        appearance: { theme: 'stripe', variables: { colorPrimary: '#2f3b32', colorText: '#23281f', fontFamily: 'Manrope, system-ui, sans-serif', borderRadius: '10px' } } });
+      VL.pe = VL.elements.create('payment', { layout: { type: 'tabs' }, wallets: VL.types.wallets || {}, defaultValues: { billingDetails: { name: S.from, email: S.email } } }); }
+    else VL.elements.update({ amount: amt });
+    if (!$('#gpe', root)) return; try { VL.pe.unmount(); } catch (e) {} $('#gpe', root).innerHTML = ''; VL.pe.mount('#gpe');
+  }
+  const SK = 'yc-voucher-v1';
+  function paidNow(code) { S.paid = { code, sold: today, live: true }; try { sessionStorage.removeItem(SK); } catch (e) {} draw(); scrollTo(0, 0); }
+  async function payV() {
+    const g = $('.gv-go', root), msg = $('.gv-buymsg', root), fail = t => { g.disabled = false; g.innerHTML = 'Pay ' + gbp(value()) + ' <span class="arrow">→</span>'; msg.hidden = false; msg.textContent = t; };
+    g.disabled = true; g.innerHTML = '<span class="spin"></span> Processing…'; msg.hidden = true;
+    try {
+      if (!VL.elements) return fail('The payment form is still loading. Please try again in a moment.');
+      const { error } = await VL.elements.submit(); if (error) return fail(error.message || 'Please check your payment details');
+      const r = await fetch(ep() + '/vbuy-start', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: value(), to: S.to, from: S.from, msg: S.msg, design: S.design, occ: S.occ, send: S.send, toEmail: S.toEmail, email: S.email, when: S.when, sendOn: S.sendOn }) });
+      const j = await r.json().catch(() => ({})); if (!r.ok || !j.ok) return fail(j.error || 'We couldn’t start the payment. Nothing has been charged; please try again.');
+      try { sessionStorage.setItem(SK, JSON.stringify({ ...S, pending: j.code })); } catch (e) {}   // PayPal, Klarna and banks leave the page and come back
+      const res = await VL.stripe.confirmPayment({ elements: VL.elements, clientSecret: j.clientSecret, redirect: 'if_required', confirmParams: { return_url: location.href.split('#')[0].split('?')[0] + '?vpaid=' + j.code, payment_method_data: { billing_details: { name: S.from, email: S.email } } } });
+      if (res.error) return fail(res.error.message || 'The payment didn’t go through. Nothing has been charged; please try again.');
+      await fetch(ep() + '/vbuy-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: j.code, pi: res.paymentIntent.id }) }).catch(() => {});
+      paidNow(j.code);
+    } catch (e) { fail('Something went wrong. Nothing has been charged; please try again.'); }
   }
   function draw() {
     const R = rules(), v = value(), maxDate = addMonths(today, R.months), last = S.step === 3;
@@ -117,9 +152,10 @@
         
         <div class="gv-step"><ol class="gv-stepper">${STEPS.map(([t], i) => `<li class="${i === S.step ? 'now' : i < S.step ? 'done' : ''}"><button type="button" data-step="${i}" ${i > S.step ? 'disabled' : ''}><i>${i < S.step ? '✓' : i + 1}</i>${t}</button></li>`).join('')}</ol><div class="gv-h"><h3>${STEPS[S.step][1]}</h3></div>${stepHtml(R, v, maxDate)}</div>
         <div class="gv-nav">${S.step ? '<button type="button" class="gv-back">← Back</button>' : '<span></span>'}
-          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? (window.YCPay ? YCPay.button(YCPay.ok(S.pm), v) : 'Pay ' + gbp(v)) : S.step === 2 ? 'Continue to pay' : 'Continue'} <span class="arrow">→</span></button></div></div>
+          <div class="gv-navr"><span class="gv-tot"><small>Gift voucher</small><b id="gvTot">${v > 0 ? gbp(v) : '£—'}</b></span><button type="button" class="btn btn-clay gv-go">${last ? (live() ? 'Pay ' + gbp(v) : window.YCPay ? YCPay.button(YCPay.ok(S.pm), v) : 'Pay ' + gbp(v)) : S.step === 2 ? 'Continue to pay' : 'Continue'} <span class="arrow">→</span></button></div></div>
         <p class="gv-fine gv-buymsg" hidden></p>
       </div></div>`;
+    if (S.step === 3 && live()) mountV();
     wire();
   }
 
@@ -165,7 +201,8 @@
     if (bad.length) { msg.hidden = false; msg.textContent = 'Please check the highlighted parts.'; bad[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     msg.hidden = true;
     if (S.step < 3) { S.step++; draw(); top(); const f = $('.gv-step input, .gv-step button', root); if (f && S.step === 1) setTimeout(() => { try { $('#g_to', root).focus({ preventScroll: true }); } catch (e) {} }, 50); return; }
-    // the payment (test mode): CONNECT to Stripe through the receiver, as noted at the top
+    if (live()) { payV(); return; }
+    // the payment (test mode, when the booking server isn't on)
     const g = $('.gv-go', root); g.disabled = true; g.innerHTML = '<span class="spin"></span> Processing…';
     setTimeout(() => { S.paid = { code: 'YCV-' + Math.random().toString(36).slice(2, 8).toUpperCase(), sold: today }; draw();
       // the thank-you opens at the top, held there for a moment in case the page is still moving
@@ -176,7 +213,7 @@
   function doneView(R) {
     root.innerHTML = `<div class="gv-grid"><div class="gv-left"><div class="gv-stick">${cardHtml()}</div></div><div class="gv-right"><div class="gv-step gv-done2">
       <div class="done-ico"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 12 5 5L20 7"/></svg></div>
-      <h3>A lovely gift, <em>${esc(S.from.split(' ')[0])}</em></h3><p class="gv-fine">Stripe test payment · no money was taken.</p>
+      <h3>A lovely gift, <em>${esc(S.from.split(' ')[0])}</em></h3><p class="gv-fine">${S.paid.live && !vTest() ? 'Paid. Thank you.' : 'Stripe test payment · no money was taken.'}</p>
       <ol class="next">${S.send === 'them' ? `<li>${S.when === 'date' ? `We’ll email it to ${esc(S.to)} on ${nice(S.sendOn)}, in the morning.` : `We’ve emailed it to ${esc(S.to)} at ${esc(S.toEmail)}.`}</li><li>Your receipt, with a copy of the voucher, is on its way to ${esc(S.email)}.</li>`
         : `<li>The voucher is on its way to ${esc(S.email)}, to forward, or to print with the print-friendly version.</li>`}<li>${esc(S.to)} enters the code ${esc(S.paid.code)} when they book online, or quotes it when they call.</li></ol></div>
       <div class="gv-nav">${S.send === 'me' && YE ? `<a class="gv-back" href="${esc(YE.voucherPrintURL(location.origin, { code: S.paid.code, value: value(), recipient: S.to.trim(), buyer: S.from.trim(), message: S.msg.trim(), design: S.design, expires: addMonths(S.paid.sold, R.months) }))}" target="_blank" rel="noopener"><svg class="i-print" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6M7 17H4v-7a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v7h-3"/><path d="M7 14h10v7H7z"/></svg>Print the voucher</a>` : '<span></span>'}<button type="button" class="btn btn-clay gv-again">Buy another voucher <span class="arrow">→</span></button></div></div></div>`;
@@ -223,6 +260,12 @@
   { const q = +new URLSearchParams(location.search).get('amt'); if (q > 0) { if (rules().amounts.includes(q)) S.amt = q; else S.custom = String(q); } }   // from the home page cards
   // the preview sits just under the header as you scroll (user 2026-11-30): the header's height changes with the offer banner
   const hdrTop = () => { const h = document.querySelector('header'); if (h) root.style.setProperty('--gv-top', Math.max(0, Math.round(h.getBoundingClientRect().bottom)) + 'px'); };
+  // coming back from PayPal, Klarna or a bank
+  { const q = new URLSearchParams(location.search), code = q.get('vpaid'), pi = q.get('payment_intent');
+    if (code && pi) { history.replaceState(null, '', location.pathname); let o = null; try { o = JSON.parse(sessionStorage.getItem(SK) || 'null'); } catch (e) {}
+      if (o && o.pending === code) { Object.assign(S, o, { paid: null }); delete S.pending;
+        if (q.get('redirect_status') === 'succeeded') setTimeout(() => { fetch(ep() + '/vbuy-done', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code, pi }) }).catch(() => {}).finally(() => paidNow(code)); }, 1500);
+        else S.step = 3; } } }
   addEventListener('scroll', hdrTop, { passive: true }); addEventListener('resize', hdrTop); setTimeout(hdrTop, 300);
   draw();
   // today's prices from the live settings (the admin publishes them), so the ideas match what things cost

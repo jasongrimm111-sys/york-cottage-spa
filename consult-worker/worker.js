@@ -140,6 +140,58 @@ async function file(env, path, rec, message) {
 }
 
 
+
+// ways to pay (2026-11-30): what's switched on in the Management System (Settings → Ways to pay), and also switched on in Stripe.
+// Apple Pay and Google Pay come with card. PayPal Pay in 3 is offered inside PayPal.
+let ptCache = null;
+async function payTypes(env, cfg) {
+  const M = (cfg.payments || {}).methods || {}, on = k => M[k] !== false;
+  const want = ['card', ...(on('klarna') ? ['klarna'] : []), ...(on('paypal') || on('paypal3') ? ['paypal'] : []), ...(on('bank') ? ['pay_by_bank'] : [])];
+  let active = null;
+  if (ptCache && Date.now() - ptCache.at < 10 * 60000) active = ptCache.active;
+  else { try { const r = await stripeApi(env, 'GET', 'payment_method_configurations?limit=20'); const c = (r.data || []).find(x => x.is_default && x.active) || (r.data || [])[0];
+      active = c ? Object.keys(c).filter(k => c[k] && typeof c[k] === 'object' && c[k].available === true) : null; ptCache = { at: Date.now(), active }; } catch (e) { active = null; } }
+  const types = active ? want.filter(t => t === 'card' || active.includes(t)) : ['card'];
+  return { types, wallets: { applePay: on('applepay') ? 'auto' : 'never', googlePay: on('googlepay') ? 'auto' : 'never' } };
+}
+const piTypes = types => Object.fromEntries(types.map((t, i) => ['payment_method_types[' + i + ']', t]));
+
+// ---- buying a gift voucher (2026-11-30): /vbuy-start checks the order against the voucher rules and starts the payment;
+// /vbuy-done checks with Stripe and files it in web/vinbox/, where the booking job adds the voucher and sends its emails ----
+const okMail = e => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(e || '');
+async function vbuyStart(env, body) {
+  if (!env.STRIPE_SECRET_KEY) return { status: 503, error: 'Card payments aren’t switched on yet' };
+  const [{ data: cfg }, vs] = await Promise.all([raw(env, 'config.json'), raw(env, 'vouchers.json')]);
+  const R = E.voucherRules(cfg), amount = Math.round(+body.amount * 100) / 100, today = todayUK();
+  if (!(amount >= R.min && amount <= R.max)) return { status: 400, error: `Please choose an amount from £${R.min} to £${R.max}` };
+  const send = body.send === 'them' ? 'them' : 'me', buyerEmail = clean(body.email, 120).toLowerCase(), toEmail = clean(body.toEmail, 120).toLowerCase();
+  const sendOn = send === 'them' && body.when === 'date' ? clean(body.sendOn, 10) : '';
+  if (!okMail(buyerEmail) || (send === 'them' && !okMail(toEmail))) return { status: 400, error: 'Please check the email addresses' };
+  if (sendOn && !(/^\d{4}-\d\d-\d\d$/.test(sendOn) && sendOn > today && sendOn <= E.addD(today, Math.round(R.months * 30.44)))) return { status: 400, error: 'Please choose the day it should arrive again' };
+  const taken = new Set((vs.data || []).map(v => String(v.code).toUpperCase())); let code; do { code = 'YCV-' + rid(6); } while (taken.has(code));
+  const order = { code, at: new Date().toISOString(), amount, recipient: clean(body.to, 80), buyer: clean(body.from, 80), buyerEmail, email: send === 'them' ? toEmail : buyerEmail, message: clean(body.msg, 600),
+    design: clean(body.design, 20) || 'sage', occasion: clean(body.occ, 20), send, sendOn, test: env.STRIPE_SECRET_KEY.startsWith('sk_test_') };
+  if (!order.recipient || !order.buyer) return { status: 400, error: 'Please add who it’s for and who it’s from' };
+  const pt = await payTypes(env, cfg);
+  const pi = await stripeApi(env, 'POST', 'payment_intents', { amount: String(Math.round(amount * 100)), currency: 'gbp', ...piTypes(pt.types), description: `Gift voucher ${code} · £${amount}`,
+    'metadata[code]': code, 'metadata[kind]': 'voucher', receipt_email: buyerEmail });
+  order.pi = pi.id;
+  if (!(await file(env, 'web/vpending/' + code + '.json', order, 'Gift voucher ' + code + ' waiting for payment'))) { await stripeApi(env, 'POST', 'payment_intents/' + pi.id + '/cancel').catch(() => {}); return { status: 502, error: 'We couldn’t start the payment just now. Nothing has been charged; please try again.' }; }
+  return { ok: true, code, clientSecret: pi.client_secret, test: order.test };
+}
+async function vbuyDone(env, body) {
+  const code = clean(body.code, 12).toUpperCase(), piId = clean(body.pi, 60);
+  if (!/^YCV-[A-Z0-9]{6}$/.test(code) || !/^pi_[A-Za-z0-9]+$/.test(piId)) return { status: 400, error: 'Bad request' };
+  const pi = await stripeApi(env, 'GET', 'payment_intents/' + piId);
+  if ((pi.metadata || {}).code !== code) return { status: 400, error: 'Bad request' };
+  if (!['succeeded', 'processing'].includes(pi.status)) return { status: 402, error: 'The payment didn’t go through. Please try again or use another way to pay.' };
+  const already = await raw(env, 'web/vinbox/' + code + '.json').catch(() => ({ data: null })); if (already.data) return { ok: true, code };
+  const { data: order } = await raw(env, 'web/vpending/' + code + '.json'); if (!order) return { status: 404, error: 'We can’t find that order. Please contact us: your payment is safe.' };
+  if (!(await file(env, 'web/vinbox/' + code + '.json', { ...order, payment: { pi: pi.id, amount: pi.amount / 100, status: pi.status, method: (pi.payment_method_types || [])[0] || 'card' } }, 'Gift voucher ' + code + ' paid')))
+    return { status: 502, error: 'Your payment went through, but we couldn’t save the voucher just now. Please try again in a moment.' };
+  return { ok: true, code };
+}
+
 // ---- paying for a booking (2026-11-30) ----
 // /pay-start works the price out here, from the private settings and the hold (never from the page), checks it matches what the
 // guest was shown, and starts a Stripe payment for today's amount. /pay-done checks with Stripe that it was paid, then files the
@@ -193,7 +245,8 @@ async function payStart(env, body) {
     voucher: h.voucher && pv.voucher ? { code: h.voucher.code, amount: pv.voucher } : null, split: splitList, splitDue: splitList ? new Date(Date.now() + pv.splitHrs * 3600e3).toISOString() : null };
   if (pv.payNow <= 0) { draft.payment = null; if (!(await file(env, 'web/inbox/' + ref + '.json', draft, 'Website booking ' + ref + ' (nothing to pay today)'))) return { status: 502, error: 'We couldn’t save your booking just now. Nothing has been charged; please try again.' };
     if (draft.voucher) await redeem(env, holdId, ref).catch(() => {}); return { ok: true, ref, done: true }; }
-  const pi = await stripeApi(env, 'POST', 'payment_intents', { amount: String(Math.round(pv.payNow * 100)), currency: 'gbp', 'automatic_payment_methods[enabled]': 'true', description: `${(cfg.products[b.product] || {}).name || 'Booking'} · ${ref}`,
+  const pt = await payTypes(env, cfg);
+  const pi = await stripeApi(env, 'POST', 'payment_intents', { amount: String(Math.round(pv.payNow * 100)), currency: 'gbp', ...piTypes(pt.types), description: `${(cfg.products[b.product] || {}).name || 'Booking'} · ${ref}`,
     'metadata[ref]': ref, 'metadata[hold]': holdId, 'metadata[kind]': 'booking', ...(cust.email ? { receipt_email: cust.email } : {}) });
   draft.pi = pi.id;
   if (!(await file(env, 'web/pending/' + ref + '.json', draft, 'Website booking ' + ref + ' waiting for payment'))) { await stripeApi(env, 'POST', 'payment_intents/' + pi.id + '/cancel').catch(() => {}); return { status: 502, error: 'We couldn’t start the payment just now. Nothing has been charged; please try again.' }; }
@@ -265,6 +318,9 @@ export default {
         return out({ ok: true, booking: bookingView(cfg, b, todayUK()) });
       } catch (e) { return out({ error: 'We couldn’t load your booking just now. Please try again.' }, 502); }
     }
+    if (request.method === 'GET' && url.pathname === '/pay-methods') {
+      try { const { data: cfg } = await raw(env, 'config.json'); return out(await payTypes(env, cfg)); } catch (e) { return out({ types: ['card'], wallets: {} }); }
+    }
     if (request.method === 'GET' && url.pathname === '/holds') {
       const { data } = await raw(env, 'holds/active.json');
       return out({ holds: live(data).map(publicHold) });
@@ -272,14 +328,14 @@ export default {
     if (request.method !== 'POST') return out({ error: 'Not allowed' }, 405);
     // per-visitor limits, so a script can't flood the data store or hold every slot (pen test 2026-11-28)
     const ip = request.headers.get('CF-Connecting-IP') || 'x';
-    const LIMIT = { '/pay-start': 12, '/pay-done': 30, '/hold': 20, '/release': 30, '/redeem': 10, '/contact': 6, '/booking-request': 6, '/treatments': 6, '/reply': 15, '/unsubscribe': 10, '/': 40 };
+    const LIMIT = { '/vbuy-start': 10, '/vbuy-done': 30, '/pay-start': 12, '/pay-done': 30, '/hold': 20, '/release': 30, '/redeem': 10, '/contact': 6, '/booking-request': 6, '/treatments': 6, '/reply': 15, '/unsubscribe': 10, '/': 40 };
     if (LIMIT[url.pathname] && tooMany(url.pathname + ip, LIMIT[url.pathname])) return out({ error: 'Too many tries. Please wait 10 minutes and try again.' }, 429);
     const text = await request.text();
     if (text.length > 40000) return out({ error: 'Too large' }, 413);
     let body; try { body = JSON.parse(text); } catch { return out({ error: 'Bad request' }, 400); }
 
-    if (url.pathname === '/pay-start' || url.pathname === '/pay-done') {
-      try { const r = await (url.pathname === '/pay-start' ? payStart : payDone)(env, body); const { status, ...o } = r; return out(o, status || 200); }
+    if (['/pay-start', '/pay-done', '/vbuy-start', '/vbuy-done'].includes(url.pathname)) {
+      try { const r = await ({ '/pay-start': payStart, '/pay-done': payDone, '/vbuy-start': vbuyStart, '/vbuy-done': vbuyDone })[url.pathname](env, body); const { status, ...o } = r; return out(o, status || 200); }
       catch (e) { return out({ error: 'Something went wrong starting the payment. Nothing has been charged; please try again.' }, 502); }
     }
     if (url.pathname === '/hold' || url.pathname === '/release') {
