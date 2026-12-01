@@ -38,6 +38,13 @@ document.querySelectorAll('.film').forEach(f => { const v = f.querySelector('vid
   v.addEventListener('ended', () => { v.muted = true; v.loop = true; label(); v.play().catch(() => {}); });   // after watching with sound: back to the quiet loop
   pp.addEventListener('click', () => { if (v.paused){ held = false; v.play().catch(() => {}); } else { held = true; v.pause(); } });
   v.addEventListener('click', () => pp.click()); v.style.cursor = 'pointer';
+  // full screen (2026-12-01): from the start, with sound and the player's controls; the quiet loop again afterwards
+  const fsb = f.querySelector('.film-fs'), fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const back = () => { v.controls = false; v.muted = true; v.loop = true; label(); held = false; go(); };
+  if (fsb) fsb.addEventListener('click', () => { held = false; v.muted = false; v.loop = false; v.controls = true; try { v.currentTime = 0; } catch (e) {} v.play().catch(() => {}); label();
+    try { if (f.requestFullscreen) f.requestFullscreen().catch(() => {}); else if (f.webkitRequestFullscreen) f.webkitRequestFullscreen(); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); } catch (e) {} });
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { f.classList.toggle('full', fsEl() === f); if (!fsEl() && v.controls) back(); });
+  v.addEventListener('webkitendfullscreen', back);
   v.addEventListener('play', ppShow); v.addEventListener('pause', ppShow); ppShow(); label(); });
 /* highlight the menu item for this page, or for the section in view on the home page */
 (() => {

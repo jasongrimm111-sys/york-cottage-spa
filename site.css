@@ -73,13 +73,16 @@ header:not(.solid) .menu .btn{background:var(--cream);color:var(--forest)}
 .hero-meta{position:absolute;right:28px;bottom:40px;z-index:2;font-size:12px;letter-spacing:.2em;text-transform:uppercase;opacity:.8;writing-mode:vertical-rl}
 
 /* intro */
-section{padding:clamp(80px,11vw,150px) 0}
+section{padding:clamp(56px,6.5vw,96px) 0}   /* tighter (user 2026-12-01: "the gap between each section ... is really big"); was clamp(80px,11vw,150px) */
 /* the spa film (2026-12-01): poster and play button, the video loads when played */
 section.film-sec{padding-top:0}
 .film-h{text-align:center;margin-bottom:34px}
 .film-h h2{margin-top:10px}
 .film{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:16/9;background:#1e2620;box-shadow:0 40px 70px -40px rgba(35,40,35,.55);max-width:1180px;margin:0 auto}
-.film video{width:100%;height:100%;display:block;object-fit:cover;background:#1e2620}
+.film video{width:100%;height:100%;display:block;object-fit:cover;background:#f4efe6;transform:scale(1.012)}
+/* one soft, even edge all the way round (user 2026-12-01: a key line showed on some sides on the opening cream frames) */
+.film{background:#f4efe6;isolation:isolate}
+.film::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(35,40,35,.10);pointer-events:none;z-index:1}
 .film-play{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;border:0;padding:0;background:linear-gradient(rgba(20,25,21,.08),rgba(20,25,21,.38));color:#fff;cursor:pointer;font:inherit}
 .film-play i{width:92px;height:92px;border-radius:50%;background:rgba(246,241,233,.94);display:grid;place-items:center;box-shadow:0 12px 30px -10px rgba(0,0,0,.45);transition:transform .35s cubic-bezier(.2,.7,.2,1)}
 .film-play i::after{content:'';border-left:24px solid var(--forest);border-top:15px solid transparent;border-bottom:15px solid transparent;margin-left:7px}
@@ -90,7 +93,15 @@ section.film-sec{padding-top:0}
 /* playing by itself (2026-12-01): no big play button; a sound button and a small pause button in the corners */
 .film.auto .film-play{display:none}
 .film-pp,.film-sound{display:none}
-.film.auto .film-pp,.film.auto .film-sound{display:inline-flex}
+.film.auto .film-pp,.film.auto .film-sound,.film.auto .film-fs{display:inline-flex}
+.film-fs{display:none;position:absolute;left:66px;bottom:14px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;align-items:center;justify-content:center;background:rgba(28,35,30,.72);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .25s,color .25s}
+.film-fs:hover,.film-fs:focus-visible{background:var(--sand);color:var(--forest)}
+.film-fs svg{width:18px;height:18px}
+/* full screen: just the film and its own controls */
+.film.full{border-radius:0;background:#000}
+.film.full video{object-fit:contain;transform:none;background:#000}
+.film.full .film-pp,.film.full .film-fs,.film.full .film-sound,.film.full::after{display:none}
+@media (max-width:600px){.film-fs{left:56px;bottom:10px;width:38px;height:38px}}
 .film-sound{position:absolute;right:14px;bottom:14px;z-index:2;align-items:center;gap:8px;border:0;cursor:pointer;padding:10px 17px;border-radius:999px;background:rgba(28,35,30,.72);color:#fff;font:600 14px/1 inherit;font-family:inherit;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .25s,color .25s}
 .film-sound:hover,.film-sound:focus-visible{background:var(--sand);color:var(--forest)}
 .film-sound svg{width:18px;height:18px}
@@ -117,10 +128,13 @@ section.film-sec{padding-top:0}
 /* the spa film in place of the two photos (2026-12-01), the award badge on its corner */
 .intro-pics.has-film{aspect-ratio:auto}
 .intro-pics.has-film .film{max-width:none;border-radius:var(--r)}
-.intro-pics.has-film .badge{bottom:auto;top:-22px;left:-22px;z-index:3;width:86px;height:86px;font-size:13.5px;line-height:1.05}
+.intro-pics.has-film .badge{bottom:auto;top:-22px;left:-22px;z-index:3;width:86px;height:86px;font-size:17.5px;line-height:.98}
 /* the film a little bigger than the photos were (user 2026-12-01) */
-.intro.film-intro{grid-template-columns:1fr 1.3fr;gap:clamp(36px,5vw,80px)}
-@media (max-width:980px){.intro.film-intro{grid-template-columns:1fr}.intro-pics.has-film{max-width:none}}
+.intro.film-intro{grid-template-columns:1fr 1.3fr;grid-template-areas:"text film" "stats film";column-gap:clamp(36px,5vw,80px);row-gap:0;align-items:center}
+.intro.film-intro .intro-text{grid-area:text;align-self:end}
+.intro.film-intro .intro-pics{grid-area:film}
+.intro.film-intro .intro-stats{grid-area:stats;align-self:start}
+@media (max-width:980px){.intro.film-intro{grid-template-columns:1fr;grid-template-areas:"text" "film" "stats";row-gap:34px}.intro-pics.has-film{max-width:none}.intro.film-intro .intro-stats{margin-top:0}}
 .badge{position:absolute;left:-22px;bottom:9%;background:var(--forest);color:var(--cream);width:132px;height:132px;border-radius:50%;display:grid;place-items:center;text-align:center;font-family:var(--serif);font-size:19px;line-height:1.1;font-style:italic;animation:spin 30s linear infinite}
 .badge span{animation:spin 30s linear infinite reverse;display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -181,7 +195,7 @@ section.film-sec{padding-top:0}
 .stay-card.feature .stay-foot a{color:var(--sand)}
 
 /* quote band */
-.band{position:relative;padding:clamp(110px,16vw,200px) 0;color:var(--cream);text-align:center;overflow:hidden}
+.band{position:relative;padding:clamp(80px,10vw,140px) 0;color:var(--cream);text-align:center;overflow:hidden}
 .band-img{position:absolute;inset:-25% 0;background:url("https://static.wixstatic.com/media/7a9273_0d4c7e4ef4b64cbe90d5ef7129fe30fd~mv2.jpg/v1/fit/w_2200,h_2200,q_80,enc_auto/7a9273_0d4c7e4ef4b64cbe90d5ef7129fe30fd~mv2.jpg") center/cover;z-index:-2}
 .band::before{content:"";position:absolute;inset:0;background:rgba(30,37,32,.55);z-index:-1}
 .band p{font-family:var(--serif);font-size:clamp(34px,5vw,64px);line-height:1.12;max-width:20ch;margin:0 auto 34px;font-style:italic}
@@ -278,7 +292,7 @@ footer{background:#252e27;color:rgba(246,241,233,.7);padding:60px 0 40px;font-si
   .list{grid-template-columns:1fr}
   .stats b{font-size:34px}
   .badge{width:104px;height:104px;font-size:16px;left:-6px}
-  .intro-pics.has-film .badge{top:-16px;left:auto;right:-6px;width:62px;height:62px;font-size:10.5px}
+  .intro-pics.has-film .badge{top:-16px;left:auto;right:-6px;width:62px;height:62px;font-size:13px;line-height:.98}
   .info div{grid-template-columns:1fr;gap:4px}
   .card-body,.stay-card .body{padding:24px}
 }
@@ -541,7 +555,7 @@ svg.g{width:22px;height:22px;flex:none}
 .g-chip:hover{background:rgba(246,241,233,.24)}
 .g-chip b{font-size:16px}
 .g-chip svg.g{background:#fff;border-radius:50%;padding:3px;width:26px;height:26px}
-.reviews{background:var(--cream);padding:clamp(70px,9vw,120px) 0}
+.reviews{background:var(--cream);padding:clamp(52px,6vw,88px) 0}
 .rev{display:grid;grid-template-columns:360px 1fr;gap:clamp(36px,6vw,90px);align-items:center}
 .rev-score{background:var(--paper);border:1px solid var(--line);border-radius:28px;padding:44px 36px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px;box-shadow:0 30px 60px -40px rgba(35,40,35,.4)}
 .rev-score svg.g{width:34px;height:34px}
@@ -551,7 +565,9 @@ svg.g{width:22px;height:22px;flex:none}
 .rev-score > span{color:var(--muted);font-size:14.5px}
 .rev h2{margin:14px 0 20px}
 .rev .hero-cta{margin-top:30px}
-@media (max-width:980px){.rev{grid-template-columns:1fr}.rev-score{max-width:360px}}
+@media (max-width:980px){.rev{grid-template-columns:1fr}.rev-score{max-width:360px;width:100%;margin:0 auto}}
+/* phones (user 2026-12-01): the reviews band never scrolls sideways */
+.reviews{overflow-x:hidden;overflow-x:clip}
 /* the film beside the reviews (2026-12-01) */
 .rev.rev-film{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(36px,5vw,76px)}
 .rev-media .film{max-width:none;border-radius:20px}
