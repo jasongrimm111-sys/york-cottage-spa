@@ -29,7 +29,7 @@ document.querySelectorAll('.film').forEach(f => { const v = f.querySelector('vid
   if (calm || !pp || !snd){ f.classList.add('manual'); if (big) big.addEventListener('click', () => { f.classList.add('on'); v.muted = false; v.loop = false; v.controls = true; v.play().catch(() => {}); });
     v.addEventListener('ended', () => { f.classList.remove('on'); v.controls = false; v.muted = true; try { v.currentTime = 0; } catch (e) {} }); return; }
   f.classList.add('auto'); let held = false, inView = false;   // held: the guest paused it
-  const label = () => { snd.querySelector('span').textContent = v.muted ? snd.dataset.on : snd.dataset.off; snd.classList.toggle('on', !v.muted); };
+  const label = () => { const t = v.muted ? snd.dataset.on : snd.dataset.off; snd.querySelector('span').textContent = t; snd.setAttribute('aria-label', t); snd.title = t; snd.classList.toggle('on', !v.muted); };
   const ppShow = () => { f.classList.toggle('paused', v.paused); pp.setAttribute('aria-label', v.paused ? pp.dataset.play : pp.dataset.pause); };
   const go = () => { if (!held && inView && !document.hidden){ if (v.preload !== 'auto') v.preload = 'auto'; v.play().catch(() => {}); } };
   new IntersectionObserver(es => es.forEach(e => { inView = e.intersectionRatio >= .5; if (inView) go(); else if (!v.paused) v.pause(); }), { threshold: [0, .5, 1] }).observe(f);
