@@ -14,6 +14,9 @@ window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cotta
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const log = [];  // {role:'user'|'assistant', content}
+  // the conversation so far this visit (sessionStorage: gone when the browser tab closes), with each answer's buttons
+  const CKEY = 'yc-chat-v1', acts = [];
+  const keep = () => { try { sessionStorage.setItem(CKEY, JSON.stringify({ log: log.slice(-40), acts: acts.slice(-40) })); } catch (e) {} };
 
   function local(q){
     return (CF && CF.answer(KB, q)) || { a: 'I’m not sure about that one. The team will know: tap “Email the team” below and I’ll send them our chat, or call ' + C.phone + '.', human: true, unsure: true };
@@ -56,12 +59,12 @@ window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cotta
 
   async function ask(q){
     q = q.trim(); if (!q) return;
-    sugg.innerHTML = ''; sugg.remove(); say('user', esc(q)); log.push({ role: 'user', content: q });
+    sugg.innerHTML = ''; sugg.remove(); say('user', esc(q)); log.push({ role: 'user', content: q }); keep();
     const typing = document.createElement('div'); typing.className = 'ycc-msg assistant typing'; typing.innerHTML = '<i></i><i></i><i></i>'; logEl.appendChild(typing); logEl.scrollTop = logEl.scrollHeight;
     let e = null;
     if (C.endpoint){
       try {
-        const r = await fetch(C.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: log.slice(-12) }) });
+        const r = await fetch(C.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: log.slice(-12).map(m => ({ role: m.role, content: m.content })) }) });
         const j = await r.json();
         if (r.ok && j.reply) e = { a: j.reply, human: !!j.needsHuman, book: j.book || null };
       } catch (err) { /* fall back to built-in answers */ }
@@ -69,13 +72,22 @@ window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cotta
     if (!e){ await new Promise(r => setTimeout(r, 450)); e = local(q); }
     typing.remove();
     say('assistant', esc(e.a).replace(/\n/g, '<br>'), actions(e)); log.push({ role: 'assistant', content: e.a });
+    acts[log.length - 1] = { book: e.book || null, human: !!e.human, link: e.link || null }; keep();
     mail.href = mailHref();
   }
 
   function open(){
     panel.hidden = false; root.classList.add('on'); input.focus();
+    if (!logEl.children.length && log.length){ restore(); return; }
     if (!logEl.children.length){ const w = document.createElement('div'); w.className = 'ycc-welcome'; w.innerHTML = '<b>Hi, how can we help?</b><span>Ask about times, prices, stays, treatments or booking. Our AI assistant answers, so please don’t share health or payment details.</span>'; logEl.appendChild(w); logEl.appendChild(sugg); showSugg(); }
   }
+  // shows the chat so far, as it was
+  function restore(){
+    const w = document.createElement('div'); w.className = 'ycc-welcome'; w.innerHTML = '<b>Welcome back</b><span>Here’s our chat so far. Ask anything else below.</span>'; logEl.appendChild(w);
+    log.forEach((m, i) => m.role === 'user' ? say('user', esc(m.content)) : say('assistant', esc(m.content).replace(/\n/g, '<br>'), acts[i] ? actions(acts[i]) : null));
+    mail.href = mailHref(); requestAnimationFrame(() => { logEl.scrollTop = logEl.scrollHeight; });
+  }
+  try { const o = JSON.parse(sessionStorage.getItem(CKEY) || 'null'); if (o && Array.isArray(o.log)) { o.log.forEach(m => { if (m && /^(user|assistant)$/.test(m.role) && typeof m.content === 'string') log.push({ role: m.role, content: m.content }); }); (o.acts || []).forEach((a, i) => { if (a) acts[i] = a; }); } } catch (e) {}
   function close(){ panel.hidden = true; root.classList.remove('on'); fab.focus(); }
   fab.onclick = () => panel.hidden ? open() : close();
   root.querySelector('.ycc-x').onclick = close;
