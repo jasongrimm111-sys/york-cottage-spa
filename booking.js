@@ -6,7 +6,7 @@
   const P = {
     access: { name:'Spa Access Only', group:'Spa', kind:'pay', price:50, per:'per person', from:'from £50 per person', min:1, max:6, exOpt:true, exFrom:6, exCharge:6,
               sessions:[['Morning','09:30 – 13:30',null,'half',50],['Afternoon','13:00 – 17:00',null,'half',50],['Full day','09:30 – 17:00',null,'full',75]],
-              blurb:'Just the spa: pool, sauna and relaxation lounge, with hot & cold drinks, towel and robe. No food or treatment.' },
+              blurb:'Just the spa: jacuzzi, sauna and relaxation lounge, with hot & cold drinks, towel and robe. No food or treatment.' },
     day:    { name:'Spa, Lunch & Treatment', group:'Spa', kind:'pay', price:100, per:'per person', from:'from £100 per person', min:1, max:6, treat:true, food:true, exOpt:true, exFrom:6, exCharge:6,
               sessions:[['Morning','09:30 – 13:30',null,'half',100],['Afternoon','13:00 – 17:00',null,'half',100],['Full day','09:30 – 17:00',null,'full',135]],
               blurb:'Everything in Spa Access Only, plus lunch (afternoon tea or a grazing board) and a 20-minute massage or facial each.' },
@@ -20,7 +20,7 @@
     group:  { off:true, name:'Group Spa Break', group:'Stay', kind:'pay', priceN:{1:145}, per:'per person', from:'from £145 per person', min:7, max:16, rule:'mid', nights:[1], food:true, foods:['Grazing board','Afternoon tea'], bfast:true,
               blurb:'7+ guests, Sunday to Thursday. Up to 8 rooms, the spa just for your group, a grazing board or afternoon tea and a 20-minute aromatherapy massage or facial each.' },
     house:  { name:'Whole House & Spa', group:'House', kind:'pay', night:1840, per:'per night', from:'from £1,840 per night', min:1, max:16, rule:'range', minN:2, maxN:30,
-              blurb:'The whole house and spa just for your group, up to 16 guests: 8 bedrooms, kitchen, 2 living rooms, hot tub and sauna. Friday and Saturday nights, and you can add nights either side.' },
+              blurb:'The whole house and spa just for your group, up to 16 guests: 8 bedrooms, kitchen, 2 living rooms, jacuzzi and sauna. Friday and Saturday nights, and you can add nights either side.' },
     treat:  { name:'Treatments only', group:'Treat', kind:'pay', price:0, per:'', from:'from £50', min:1, max:6, only:true,
               sessions:[['Morning','time confirmed when you book'],['Afternoon','time confirmed when you book']],
               blurb:'Just here for a massage, facial or head spa? Choose your treatments with no spa session.' }
@@ -58,7 +58,7 @@
       if (p.lunchDaily) { const sun = d.getDay() === 0, mid = (p.times.default || {}).spaMid;
         return [['Check-in', 'from ' + t.checkIn], ['Spa on arrival', `${t.spa[0]} – ${t.spa[1]}`], nights > 1 && mid && ['Spa on other days', `${mid[0]} – ${mid[1]}`],
           sun && nights === 1 ? ['Grazing board', 'from ' + t.food] : ['Lunch', sun ? 'each day from Monday, 13:00' : 'each day, 13:00'], ['Dinner', 'use of the kitchen'], ['Check-out', 'By ' + t.checkOut]].filter(Boolean); }
-      return [['Check-in', 'from ' + t.checkIn], t.food && [p.kind === 'house' ? 'Food' : 'Food', 'from ' + t.food], t.spa && [p.kind === 'house' ? 'Spa pool & hot tub' : 'Spa & treatments', `${t.spa[0]} – ${t.spa[1]}`], ['Check-out', 'By ' + t.checkOut]].filter(Boolean);
+      return [['Check-in', 'from ' + t.checkIn], t.food && [p.kind === 'house' ? 'Food' : 'Food', 'from ' + t.food], t.spa && [p.kind === 'house' ? 'Jacuzzi' : 'Spa & treatments', `${t.spa[0]} – ${t.spa[1]}`], ['Check-out', 'By ' + t.checkOut]].filter(Boolean);
     }
     const sun = d.getDay() === 0;
     if (k === 'break' || k === 'break2') return sun
@@ -67,7 +67,7 @@
     if (k === 'group') return sun
       ? [['Check-in', 'from 15:30'], ['Grazing board or afternoon tea', 'from 16:30'], ['Spa & treatments', '17:30 – 22:00'], ['Check-out', 'By 11:00']]
       : [['Check-in', 'from 13:30'], ['Spa & treatments', '14:00 – 22:00'], ['Check-out', 'By 11:00']];
-    if (k === 'house') return [['Check-in', 'from 16:00'], ['Spa pool & hot tub', '08:00 – 22:00 daily'], ['Check-out', 'By 11:00']];
+    if (k === 'house') return [['Check-in', 'from 16:00'], ['Jacuzzi', '08:00 – 22:00 daily'], ['Check-out', 'By 11:00']];
     return [];
   }
   const sesTime = (p, name) => { const x = (p.sessions || []).find(z => z[0] === name); return x ? x[1] : ''; };
@@ -405,7 +405,7 @@
     const cell = (k, len) => { const x = (P[k].sessions || []).find(z => (z[3] || 'half') === len); if (!x) return '<span></span>';
       const on = S.p === k && S.len === len;
       return `<button class="sg-cell ${on ? 'sel' : ''}" data-pick="${k}|${len}" aria-pressed="${on}"><b>${gbp(x[4] != null ? x[4] : P[k].price)}</b><small>per person</small></button>`; };
-    const what = { access: 'The spa pool, sauna and lounge, drinks, towel and robe.', day: 'Everything in the spa, plus lunch and a 20-minute massage or facial each.' };
+    const what = { access: 'The jacuzzi, sauna and lounge, drinks, towel and robe.', day: 'Everything in the spa, plus lunch and a 20-minute massage or facial each.' };
     return `<div class="bk-group bk-opts-h" id="bkOpts">Choose your spa day</div>
       <div class="spa-grid" role="group" aria-label="Choose your spa day">
         <span class="sg-h"></span><span class="sg-h">Half day<small>4 hours</small></span><span class="sg-h">Full day<small>7½ hours</small></span>
