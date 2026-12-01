@@ -15,7 +15,7 @@ document.addEventListener('input', e => { const i = e.target; if (i.matches && i
   addEventListener('scroll', onScroll, { passive:true }); onScroll();
   // the mobile menu opens below the header bar, so its items never scroll under the logo (2026-11-28)
   const hdrB = () => document.documentElement.style.setProperty('--hdr-b', Math.max(0, Math.round(h.getBoundingClientRect().bottom)) + 'px');
-  b.addEventListener('click', () => { hdrB(); const o = document.body.classList.toggle('open'); b.setAttribute('aria-expanded', o); });
+  b.addEventListener('click', () => { const o = document.body.classList.toggle('open'); hdrB(); b.setAttribute('aria-expanded', o); });   // measured after opening: on the booking pages the header is pinned only while the menu is open (2026-12-01)
   addEventListener('resize', () => { if (document.body.classList.contains('open')) hdrB(); });
   document.querySelectorAll('.menu a').forEach(a => a.addEventListener('click', () => document.body.classList.remove('open')));
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold:.12, rootMargin:'0px 0px -40px 0px' });

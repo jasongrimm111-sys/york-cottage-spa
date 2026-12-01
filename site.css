@@ -1137,6 +1137,8 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 
 /* booking page: the top bar scrolls away with the page; Back sits by Continue; Start again is a quiet link in the summary */
 body.book-page header{position:absolute}
+/* the menu open on a booking page (user 2026-12-01: the top of the menu didn't work once scrolled): the header comes back to the top, so the logo and the close button are there */
+body.book-page.open header{position:fixed}
 .bk.page .bk-nav{display:flex;align-items:center;gap:10px}
 .bk.page .bk-nav .bk-msg{margin-right:auto}
 .bk-side .bk-reset{color:rgba(246,241,233,.7);padding:8px 0 0;font-size:12.5px}
