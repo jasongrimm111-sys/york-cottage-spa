@@ -77,7 +77,7 @@ window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cotta
   }
 
   function open(){
-    panel.hidden = false; root.classList.add('on'); input.focus();
+    panel.hidden = false; root.classList.add('on'); if (!matchMedia('(pointer: coarse)').matches) input.focus();   // phones and tablets: no keyboard on open, so the suggested questions at the top stay in view (user 2026-12-01)
     if (!logEl.children.length && log.length){ restore(); return; }
     if (!logEl.children.length){ const w = document.createElement('div'); w.className = 'ycc-welcome'; w.innerHTML = '<b>Hi, how can we help?</b><span>Ask about times, prices, stays, treatments or booking. Our AI assistant answers, so please don’t share health or payment details.</span>'; logEl.appendChild(w); logEl.appendChild(sugg); showSugg(); }
   }
