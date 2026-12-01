@@ -130,10 +130,11 @@ section.film-sec{padding-top:0}
 .intro-pics.has-film .film{max-width:none;border-radius:var(--r)}
 .intro-pics.has-film .badge{bottom:auto;top:-22px;left:-22px;z-index:3;width:86px;height:86px;font-size:17.5px;line-height:.98}
 /* the film a little bigger than the photos were (user 2026-12-01) */
-.intro.film-intro{grid-template-columns:1fr 1.3fr;grid-template-areas:"text film" "stats film";column-gap:clamp(36px,5vw,80px);row-gap:0;align-items:center}
-.intro.film-intro .intro-text{grid-area:text;align-self:end}
+.intro.film-intro{grid-template-columns:1fr 1.3fr;grid-template-areas:"text film" "stats stats";column-gap:clamp(36px,5vw,80px);row-gap:clamp(36px,4.5vw,60px);align-items:center}
+.intro.film-intro .intro-text{grid-area:text;align-self:center}
 .intro.film-intro .intro-pics{grid-area:film}
-.intro.film-intro .intro-stats{grid-area:stats;align-self:start}
+.intro.film-intro .intro-stats{grid-area:stats;align-self:start;margin-top:0;grid-template-columns:repeat(6,1fr);text-align:center}   /* the figures centred across the page, six on desktop (user 2026-12-01) */
+@media (max-width:980px){.intro.film-intro .intro-stats{grid-template-columns:repeat(3,1fr)}.intro-stats .more{display:none}}
 @media (max-width:980px){.intro.film-intro{grid-template-columns:1fr;grid-template-areas:"text" "film" "stats";row-gap:34px}.intro-pics.has-film{max-width:none}.intro.film-intro .intro-stats{margin-top:0}}
 .badge{position:absolute;left:-22px;bottom:9%;background:var(--forest);color:var(--cream);width:132px;height:132px;border-radius:50%;display:grid;place-items:center;text-align:center;font-family:var(--serif);font-size:19px;line-height:1.1;font-style:italic;animation:spin 30s linear infinite}
 .badge span{animation:spin 30s linear infinite reverse;display:block}
@@ -1931,3 +1932,11 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 
 /* Stripe payment form (2026-11-30) */
 .pe-box{min-height:150px;margin:6px 0 4px}.pe-test{margin:8px 0 0;color:#8f5a3f}
+
+/* controls in the top-right corner (user 2026-12-01: they covered the film's titles, which sit bottom left) */
+.film-sound{top:14px;bottom:auto;right:118px}
+.film-pp{top:14px;bottom:auto;left:auto;right:66px}
+.film-fs{top:14px;bottom:auto;left:auto;right:14px}
+@media (max-width:600px){.film-sound{top:10px;right:98px}.film-pp{top:10px;right:54px}.film-fs{top:10px;right:10px}
+  .intro-pics.has-film .badge{left:-6px;right:auto}}
+/* end controls */
