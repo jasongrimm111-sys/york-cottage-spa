@@ -10,7 +10,11 @@ window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cotta
   const fillIn = (o, d) => { if (o == null) return d; if (typeof d !== 'object' || Array.isArray(d) || !d) return o; for (const k in d) o[k] = k in o ? fillIn(o[k], d[k]) : d[k]; return o; };
   let KB = []; try { if (E && CF && window.YC_DEFAULTS) KB = CF.build(JSON.parse(JSON.stringify(window.YC_DEFAULTS)), E); } catch (e) {}
   if (E && CF) fetch('https://raw.githubusercontent.com/jasongrimm111-sys/york-cottage-spa-live/main/config.json?v=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
-    .then(c => { if (c) KB = CF.build(fillIn(c, JSON.parse(JSON.stringify(window.YC_DEFAULTS || {}))), E); }).catch(() => {});
+    .then(c => { if (c) KB = CF.build(fillIn(c, JSON.parse(JSON.stringify(window.YC_DEFAULTS || {}))), E); if (c) chatOff(!!(c.chat && c.chat.on === false)); }).catch(() => {});
+  // switched off in the admin (Settings → AI Chat, 2026-12-01): no chat buttons anywhere
+  function chatOff(off){ try { off ? localStorage.setItem('yc-chat-off', '1') : localStorage.removeItem('yc-chat-off'); } catch (e) {} document.documentElement.classList.toggle('chat-off', off); }
+  try { if (localStorage.getItem('yc-chat-off') === '1') document.documentElement.classList.add('chat-off'); } catch (e) {}
+  { const st = document.createElement('style'); st.textContent = '.chat-off [data-chat],.chat-off .yc-chat{display:none!important}'; document.head.appendChild(st); }
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const log = [];  // {role:'user'|'assistant', content}

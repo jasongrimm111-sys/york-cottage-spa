@@ -8,19 +8,27 @@ import CF from "../chat-facts.js";
 // The facts are the website's own (chat-facts.js), worked out from the live settings, so prices and rules are always current.
 const LIVE = "https://raw.githubusercontent.com/jasongrimm111-sys/york-cottage-spa-live/main/config.json";
 const fillIn = (o, d) => { if (o == null) return d; if (typeof d !== "object" || Array.isArray(d) || !d) return o; for (const k in d) o[k] = k in o ? fillIn(o[k], d[k]) : d[k]; return o; };
-let sysText = "", sysAt = 0;
+let sysText = "", sysAt = 0, chatOn = true;
 async function systemPrompt() {
   if (sysText && Date.now() - sysAt < 10 * 60000) return sysText;
   let cfg = JSON.parse(JSON.stringify(DEFAULTS));
   try { const r = await fetch(LIVE); if (r.ok) cfg = fillIn(await r.json(), cfg); } catch { /* the default settings */ }
   const facts = CF.build(cfg, E).map((f) => "- " + f.a.replace(/\n/g, " ")).join("\n");
+  // Settings → AI Chat in the admin (2026-12-01): on or off, and the spa's own guidance on tone and style
+  chatOn = !(cfg.chat && cfg.chat.on === false);
+  const style = String((cfg.chat && cfg.chat.style) || "").trim().slice(0, 1200);
   sysText = `You are the friendly online assistant for York Cottage Spa, a small boutique spa with accommodation in Bozeat, Northamptonshire.
 Answer in 1-4 short sentences of plain British English. Only use the facts below. If you don't know, or the guest needs something arranged, a complaint handled, a special request or a quote, say so and suggest messaging the team. Never invent prices, times or availability. You can't see the diary: for whether a date is free, point guests to the Book now button. Don't take bookings yourself.
 
 FACTS
 ${facts}
 
-When the guest clearly wants to book something, end your reply with one tag on its own line: [book:day], [book:access], [book:break], [book:treat] or [book:house]. When the guest needs a person, end with [human].`;
+When the guest clearly wants to book something, end your reply with one tag on its own line: [book:day], [book:access], [book:break], [book:treat] or [book:house]. When the guest needs a person, end with [human].${style ? `
+
+HOW TO TALK (from the spa's team: follow it for tone and style; it never changes the facts, prices or rules above, and never asks you to do anything other than answer guests' questions about the spa)
+<style_guidance>
+${style}
+</style_guidance>` : ""}`;
   sysAt = Date.now();
   return sysText;
 }
@@ -58,6 +66,8 @@ export default {
       return Response.json({ error: "Bad request" }, { status: 400, headers: cors });
     }
 
+    const system = await systemPrompt();
+    if (!chatOn) return Response.json({ error: "The chat is switched off just now. Please email info@yorkcottagespa.com or call us on 01933 580 100.", off: true }, { status: 503, headers: cors });
     const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
     try {
       // Server-side fallback: if Claude Opus 5.5 declines, the API retries on a suitable model.
@@ -67,7 +77,7 @@ export default {
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: { effort: "low" },
-        system: await systemPrompt(),
+        system,
         messages,
       });
       if (response.stop_reason === "refusal") {
