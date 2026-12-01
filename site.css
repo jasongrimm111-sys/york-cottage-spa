@@ -114,6 +114,10 @@ section.film-sec{padding-top:0}
 .intro-pics img{position:absolute;object-fit:cover;border-radius:var(--r);box-shadow:0 30px 60px -30px rgba(35,40,35,.45)}
 .intro-pics .a{inset:0 18% 14% 0;width:82%;height:86%}
 .intro-pics .b{right:0;bottom:0;width:48%;height:46%;border:8px solid var(--paper)}
+/* the spa film in place of the two photos (2026-12-01), the award badge on its corner */
+.intro-pics.has-film{aspect-ratio:auto}
+.intro-pics.has-film .film{max-width:none;border-radius:var(--r)}
+.intro-pics.has-film .badge{bottom:auto;top:-34px;left:-30px;z-index:3}
 .badge{position:absolute;left:-22px;bottom:9%;background:var(--forest);color:var(--cream);width:132px;height:132px;border-radius:50%;display:grid;place-items:center;text-align:center;font-family:var(--serif);font-size:19px;line-height:1.1;font-style:italic;animation:spin 30s linear infinite}
 .badge span{animation:spin 30s linear infinite reverse;display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -271,6 +275,7 @@ footer{background:#252e27;color:rgba(246,241,233,.7);padding:60px 0 40px;font-si
   .list{grid-template-columns:1fr}
   .stats b{font-size:34px}
   .badge{width:104px;height:104px;font-size:16px;left:-6px}
+  .intro-pics.has-film .badge{top:-26px;left:auto;right:-8px;width:86px;height:86px;font-size:14px}
   .info div{grid-template-columns:1fr;gap:4px}
   .card-body,.stay-card .body{padding:24px}
 }
