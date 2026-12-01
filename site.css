@@ -87,6 +87,20 @@ section.film-sec{padding-top:0}
 .film-play:focus-visible{outline:3px solid var(--sand);outline-offset:-6px}
 .film-play span{font-size:13px;letter-spacing:.24em;text-transform:uppercase;font-weight:600;text-shadow:0 1px 14px rgba(0,0,0,.5)}
 .film.on .film-play{display:none}
+/* playing by itself (2026-12-01): no big play button; a sound button and a small pause button in the corners */
+.film.auto .film-play{display:none}
+.film-pp,.film-sound{display:none}
+.film.auto .film-pp,.film.auto .film-sound{display:inline-flex}
+.film-sound{position:absolute;right:14px;bottom:14px;z-index:2;align-items:center;gap:8px;border:0;cursor:pointer;padding:10px 17px;border-radius:999px;background:rgba(28,35,30,.72);color:#fff;font:600 14px/1 inherit;font-family:inherit;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .25s,color .25s}
+.film-sound:hover,.film-sound:focus-visible{background:var(--sand);color:var(--forest)}
+.film-sound svg{width:18px;height:18px}
+.film-sound.on .w{opacity:.35}
+.film-pp{position:absolute;left:14px;bottom:14px;z-index:2;width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;align-items:center;justify-content:center;background:rgba(28,35,30,.72);color:#fff;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:background .25s,color .25s}
+.film-pp:hover,.film-pp:focus-visible{background:var(--sand);color:var(--forest)}
+.film-pp svg{width:18px;height:18px;fill:currentColor}
+.film-pp .p-play{display:none}
+.film.paused .film-pp .p-play{display:block}.film.paused .film-pp .p-pause{display:none}
+@media (max-width:600px){.film-sound{right:10px;bottom:10px;padding:8px 13px;font-size:13px}.film-pp{left:10px;bottom:10px;width:38px;height:38px}}
 .film-top{padding-bottom:0}
 .film-top + .psec{padding-top:clamp(36px,5vw,64px)}
 @media (max-width:640px){.film{border-radius:14px}.film-play i{width:70px;height:70px}.film-play i::after{border-left-width:19px;border-top-width:12px;border-bottom-width:12px}}
@@ -530,6 +544,18 @@ svg.g{width:22px;height:22px;flex:none}
 .rev h2{margin:14px 0 20px}
 .rev .hero-cta{margin-top:30px}
 @media (max-width:980px){.rev{grid-template-columns:1fr}.rev-score{max-width:360px}}
+/* the film beside the reviews (2026-12-01) */
+.rev.rev-film{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(36px,5vw,76px)}
+.rev-media .film{max-width:none;border-radius:20px}
+.film-cap{margin-top:14px;font-size:13px;letter-spacing:.18em;text-transform:uppercase;font-weight:600;color:var(--muted);text-align:center}
+.rev-score.rev-mini{flex-direction:row;flex-wrap:wrap;justify-content:flex-start;padding:12px 20px;border-radius:999px;gap:8px 12px;display:inline-flex;box-shadow:none;margin:0 0 4px;max-width:none}
+.rev-score.rev-mini > b{font-size:30px;line-height:1}
+.rev-score.rev-mini svg.g{width:22px;height:22px}
+.rev-score.rev-mini .stars .st,.rev-score.rev-mini .stars .st svg{width:19px;height:19px}
+.rev-score.rev-mini > span:last-child{font-size:13.5px}
+.rev-film .lead{margin-top:18px}
+@media (max-width:980px){.rev.rev-film{grid-template-columns:1fr}}
+@media (max-width:600px){.rev-score.rev-mini{border-radius:18px;padding:12px 16px}.film-cap{font-size:11.5px;letter-spacing:.12em}}
 @media (max-width:600px){.g-chip{font-size:13px;flex-wrap:wrap}}
 /* live stars (fractional) and review cards */
 .stars .st{position:relative;display:inline-block;width:18px;height:18px}

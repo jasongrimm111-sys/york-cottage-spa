@@ -21,10 +21,24 @@ document.addEventListener('input', e => { const i = e.target; if (i.matches && i
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold:.12, rootMargin:'0px 0px -40px 0px' });
   document.querySelectorAll('.rv').forEach(el => io.observe(el));
 })();
-/* the spa film: play with the controls showing; the button comes back if it's stopped at the end */
-document.querySelectorAll('.film').forEach(f => { const v = f.querySelector('video'), b = f.querySelector('.film-play'); if (!v || !b) return;
-  b.addEventListener('click', () => { f.classList.add('on'); v.controls = true; v.play().catch(() => {}); });
-  v.addEventListener('ended', () => { f.classList.remove('on'); v.controls = false; try { v.currentTime = 0; } catch (e) {} }); });
+/* the spa film (2026-12-01): plays silently once half of it is in view and pauses when scrolled away, like the Monkey Vine Rush
+   trailer; "Watch with sound" starts it again from the beginning with sound. Reduced motion or data saver: a play button instead. */
+document.querySelectorAll('.film').forEach(f => { const v = f.querySelector('video'), big = f.querySelector('.film-play'), pp = f.querySelector('.film-pp'), snd = f.querySelector('.film-sound'); if (!v) return;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator.connection && navigator.connection.saveData) || !('IntersectionObserver' in window);
+  v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
+  if (calm || !pp || !snd){ f.classList.add('manual'); if (big) big.addEventListener('click', () => { f.classList.add('on'); v.muted = false; v.loop = false; v.controls = true; v.play().catch(() => {}); });
+    v.addEventListener('ended', () => { f.classList.remove('on'); v.controls = false; v.muted = true; try { v.currentTime = 0; } catch (e) {} }); return; }
+  f.classList.add('auto'); let held = false, inView = false;   // held: the guest paused it
+  const label = () => { snd.querySelector('span').textContent = v.muted ? snd.dataset.on : snd.dataset.off; snd.classList.toggle('on', !v.muted); };
+  const ppShow = () => { f.classList.toggle('paused', v.paused); pp.setAttribute('aria-label', v.paused ? pp.dataset.play : pp.dataset.pause); };
+  const go = () => { if (!held && inView && !document.hidden){ if (v.preload !== 'auto') v.preload = 'auto'; v.play().catch(() => {}); } };
+  new IntersectionObserver(es => es.forEach(e => { inView = e.intersectionRatio >= .5; if (inView) go(); else if (!v.paused) v.pause(); }), { threshold: [0, .5, 1] }).observe(f);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause(); else go(); });
+  snd.addEventListener('click', () => { const on = v.muted; v.muted = !on; v.loop = !on ? true : false; if (on){ v.currentTime = 0; } held = false; v.play().catch(() => {}); label(); });
+  v.addEventListener('ended', () => { v.muted = true; v.loop = true; label(); v.play().catch(() => {}); });   // after watching with sound: back to the quiet loop
+  pp.addEventListener('click', () => { if (v.paused){ held = false; v.play().catch(() => {}); } else { held = true; v.pause(); } });
+  v.addEventListener('click', () => pp.click()); v.style.cursor = 'pointer';
+  v.addEventListener('play', ppShow); v.addEventListener('pause', ppShow); ppShow(); label(); });
 /* highlight the menu item for this page, or for the section in view on the home page */
 (() => {
   const links = [...document.querySelectorAll('.menu a[data-nav]')];
