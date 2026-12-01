@@ -21,6 +21,10 @@ document.addEventListener('input', e => { const i = e.target; if (i.matches && i
   const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }), { threshold:.12, rootMargin:'0px 0px -40px 0px' });
   document.querySelectorAll('.rv').forEach(el => io.observe(el));
 })();
+/* the spa film: play with the controls showing; the button comes back if it's stopped at the end */
+document.querySelectorAll('.film').forEach(f => { const v = f.querySelector('video'), b = f.querySelector('.film-play'); if (!v || !b) return;
+  b.addEventListener('click', () => { f.classList.add('on'); v.controls = true; v.play().catch(() => {}); });
+  v.addEventListener('ended', () => { f.classList.remove('on'); v.controls = false; try { v.currentTime = 0; } catch (e) {} }); });
 /* highlight the menu item for this page, or for the section in view on the home page */
 (() => {
   const links = [...document.querySelectorAll('.menu a[data-nav]')];
