@@ -1940,11 +1940,11 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 /* Stripe payment form (2026-11-30) */
 .pe-box{min-height:150px;margin:6px 0 4px}.pe-test{margin:8px 0 0;color:#8f5a3f}
 
-/* controls in the top-right corner (user 2026-12-01: they covered the film's titles, which sit bottom left) */
-.film-sound{top:14px;bottom:auto;right:118px}
-.film-pp{top:14px;bottom:auto;left:auto;right:66px}
-.film-fs{top:14px;bottom:auto;left:auto;right:14px}
-@media (max-width:600px){.film-sound{top:10px;right:98px}.film-pp{top:10px;right:54px}.film-fs{top:10px;right:10px}
+/* controls in the bottom-right corner (user 2026-12-01); the film's titles sit bottom left */
+.film-sound{top:auto;bottom:14px;right:118px}
+.film-pp{top:auto;bottom:14px;left:auto;right:66px}
+.film-fs{top:auto;bottom:14px;left:auto;right:14px}
+@media (max-width:600px){.film-sound{bottom:10px;right:98px}.film-pp{bottom:10px;right:54px}.film-fs{bottom:10px;right:10px}
   .intro-pics.has-film .badge{left:-6px;right:auto}}
 /* end controls */
 
