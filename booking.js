@@ -101,7 +101,7 @@
     for (const [k, p] of Object.entries(P)) {
       const q = c.products[k]; if (!q) { p.off = true; continue; }
       if (q.price != null) p.price = q.price; if (q.priceN) p.priceN = { ...p.priceN, ...q.priceN }; if (q.night != null) p.night = q.night; if (q.kind === 'house') p.nightOther = q.nightOther;
-      if (q.min) p.min = q.min; if (q.max) p.max = q.max; p.shareMax = 0; if (q.kind === 'session' && YE.maxGuests) { p.shareMax = q.max || 6; p.max = YE.maxGuests(c, k); } if (q.blurb) p.blurb = q.blurb; if (q.minN) p.minN = q.minN; if (q.maxN) p.maxN = q.maxN;
+      if (q.min) p.min = q.min; if (q.max) p.max = q.max; p.shareMax = 0; if (q.kind === 'session' && YE.maxGuests) { p.shareMax = YE.shareMax(c, k); p.max = YE.maxGuests(c, k); } if (q.blurb) p.blurb = q.blurb; if (q.minN) p.minN = q.minN; if (q.maxN) p.maxN = q.maxN;
       if (q.nights) p.nights = q.nights;
       p.from = q.kind === 'house' ? `from £${q.night.toLocaleString('en-GB')} per night` : q.priceN ? `from £${q.priceN[1] ?? Object.values(q.priceN)[0]} per person` : q.kind === 'treat' ? p.from : `${q.kind === 'private' ? 'from ' : ''}£${q.price} per person`;
       if (q.kind === 'session' || q.kind === 'private') p.sessions = c.sessions.filter(x => x.product === k && x.active !== false).map(x => [x.name, `${x.start} – ${x.end}`, x.id, x.length || 'half', x.price != null ? x.price : q.price]);
@@ -425,7 +425,7 @@
     if (S.cat === undefined) S.cat = S.p ? P[S.p].group : null;
     const T = TYPES.find(t => t[0] === S.cat), many = S.cat && Object.values(P).filter(x => x.group === S.cat && !x.off).length > 1;
     const G0 = YE && L.cfg && YE.groupRates ? YE.groupRates(L.cfg) : { on: true, from: 6, pct: 10 };
-    const gNote = !G0.on ? '' : S.cat === 'Spa' ? `<p class="group-nudge"><b>Booking for ${G0.from}${spaMaxG() > G0.from ? ' to ' + spaMaxG() : ''}?</b> You get ${G0.pct}% off, and the spa to yourselves on days it’s free.</p>` : S.cat === 'Stay' ? `<p class="group-nudge"><b>Coming as a group?</b> ${G0.from} or more guests get ${G0.pct}% off, and the spa to themselves on days it’s free.</p>` : '';
+    const gNote = !G0.on ? '' : S.cat === 'Spa' ? `<p class="group-nudge"><b>Booking for ${G0.from}${spaMaxG() > G0.from ? ' to ' + spaMaxG() : ''}?</b> You get ${G0.pct}% off, and the spa to yourselves on days it’s free.${spaMaxG() > 10 ? ` For ${(P.day || {}).name || 'Spa, Lunch & Treatment'}, big groups should choose the <b>full day</b>: a morning or afternoon isn’t long enough for everyone’s treatment with 11 or more, and has far fewer dates from 7.` : ''}</p>` : S.cat === 'Stay' ? `<p class="group-nudge"><b>Coming as a group?</b> ${G0.from} or more guests get ${G0.pct}% off, and the spa to themselves on days it’s free.</p>` : '';
     return `<h2>What would you like to <em>book</em>?</h2>${pend}<div class="bk-types">${TYPES.map(([g, t, d, f, img]) => `<button class="bk-type ${S.cat === g ? 'sel' : ''}" data-cat="${g}"><span class="bt-img" style="background-image:url('${img}')"></span><b>${t}</b><span>${d}</span><em>${f}</em><span class="opt-cta">${S.cat === g ? 'Selected' : 'Choose'} <span class="arrow">→</span></span></button>`).join('')}</div>${S.cat === 'Spa' ? spaGrid() : T && many ? `<div class="bk-group bk-opts-h" id="bkOpts">${T[1]}: choose one</div><div class="bk-opts">${grp(S.cat)}</div>` : ''}${gNote}`;
   }
 
@@ -553,9 +553,9 @@
       : S.p === 'group' ? 'Groups of 7 to 16 guests.</p><p class="gc-alt">6 or fewer? <button type="button" class="linkbtn-site" data-alt="break">Choose a Spa Break instead</button>'
       : S.p === 'house' ? 'Up to 16 guests · the price is for the whole house'
       : S.p === 'private' ? 'Minimum 4 guests, 6 on Sundays'
-      : p.shareMax && p.max > p.shareMax ? `Up to ${p.max} guests when you have the spa to yourselves, or ${p.shareMax} sharing it with other guests`
+      : p.shareMax && p.max > p.shareMax && P[S.p].sessions ? `Up to ${p.max} guests when you have the spa to yourselves, or ${p.shareMax} sharing it with other guests`
       : `Up to ${p.max} guests per booking`;
-    const exBox = exclBox();
+    const exBox = exclBox() + (P[S.p].treat && S.len === 'half' && S.guests >= 11 && (P[S.p].sessions || []).some(x => x[3] === 'full') ? `<p class="group-nudge"><b>${S.guests} guests on a half day?</b> A morning or afternoon isn’t long enough for everyone’s included treatment. <button type="button" class="linkbtn-site" data-tofull>Switch to the full day</button></p>` : '');
     let h = `<h2>How many <em>guests</em>?</h2>
       <div class="gcount">
         <div class="gc-main"><button class="gc-btn" data-g="-1" ${S.guests <= minG ? 'disabled' : ''} aria-label="Fewer guests">−</button>
@@ -1091,6 +1091,7 @@
     body.querySelectorAll('input[id^="bk_sp"]').forEach(i => i.oninput = () => { S.split.emails[+i.id.slice(5)] = i.value; const f = i.closest('.bk-field'); if (f) f.classList.remove('bad'); });
     const vin = $('#bkVoucher', body); if (vin) vin.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); va && va.click(); } };
     body.querySelectorAll('[data-vrm]').forEach(b => b.onclick = () => { if (b.dataset.vrm === 'promo') S.promo = null; else S.voucher = null; S.promoMsg = ''; draw(); });
+    body.querySelectorAll('[data-tofull]').forEach(b => b.onclick = () => { S.len = 'full'; S.session = null; resetAfter(); if (S.date && !dateOK(S.p, S.date)) { S.date = null; S.month = null; } draw(); });
     body.querySelectorAll('[data-alt]').forEach(b => b.onclick = () => { const k = b.dataset.alt; if (!P[k]) return; const pend = S.pending; reset(k); S.pending = pend; S.cat = P[k].group; syncAdds(); S.step = GUESTS; draw(); });
     body.querySelectorAll('[data-gq]').forEach(b => b.onclick = () => { S.guests = +b.dataset.gq; S.gOK = true; if (S.date && !dateOK(S.p, S.date)){ S.date = null; S.end = null; } draw(); });
   }
