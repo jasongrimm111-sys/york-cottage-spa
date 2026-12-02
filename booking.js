@@ -101,7 +101,7 @@
     for (const [k, p] of Object.entries(P)) {
       const q = c.products[k]; if (!q) { p.off = true; continue; }
       if (q.price != null) p.price = q.price; if (q.priceN) p.priceN = { ...p.priceN, ...q.priceN }; if (q.night != null) p.night = q.night; if (q.kind === 'house') p.nightOther = q.nightOther;
-      if (q.min) p.min = q.min; if (q.max) p.max = q.max; if (q.blurb) p.blurb = q.blurb; if (q.minN) p.minN = q.minN; if (q.maxN) p.maxN = q.maxN;
+      if (q.min) p.min = q.min; if (q.max) p.max = q.max; p.shareMax = 0; if (q.kind === 'session' && YE.maxGuests) { p.shareMax = q.max || 6; p.max = YE.maxGuests(c, k); } if (q.blurb) p.blurb = q.blurb; if (q.minN) p.minN = q.minN; if (q.maxN) p.maxN = q.maxN;
       if (q.nights) p.nights = q.nights;
       p.from = q.kind === 'house' ? `from £${q.night.toLocaleString('en-GB')} per night` : q.priceN ? `from £${q.priceN[1] ?? Object.values(q.priceN)[0]} per person` : q.kind === 'treat' ? p.from : `${q.kind === 'private' ? 'from ' : ''}£${q.price} per person`;
       if (q.kind === 'session' || q.kind === 'private') p.sessions = c.sessions.filter(x => x.product === k && x.active !== false).map(x => [x.name, `${x.start} – ${x.end}`, x.id, x.length || 'half', x.price != null ? x.price : q.price]);
@@ -551,6 +551,7 @@
       : S.p === 'group' ? 'Groups of 7 to 16 guests.</p><p class="gc-alt">6 or fewer? <button type="button" class="linkbtn-site" data-alt="break">Choose a Spa Break instead</button>'
       : S.p === 'house' ? 'Up to 16 guests · the price is for the whole house'
       : S.p === 'private' ? 'Minimum 4 guests, 6 on Sundays'
+      : p.shareMax && p.max > p.shareMax ? `Up to ${p.max} guests when you have the spa to yourselves, or ${p.shareMax} sharing it with other guests`
       : `Up to ${p.max} guests per booking`;
     const exBox = exclBox();
     let h = `<h2>How many <em>guests</em>?</h2>
