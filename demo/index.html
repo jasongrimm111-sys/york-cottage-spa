@@ -29,7 +29,7 @@
   main{max-width:1160px;margin:0 auto;padding:22px 20px 60px}
   .pane{display:grid;gap:40px}
   .pane[hidden]{display:none}
-.pane{grid-template-columns:minmax(0,1fr)}.pane > *{min-width:0}#pane-rules table{display:block;overflow-x:auto;max-width:100%}#pane-rules p,#pane-rules li,#pane-rules td:not(:first-child){overflow-wrap:anywhere}
+.pane{grid-template-columns:minmax(0,1fr)}.pane > *{min-width:0}#pane-rules table{display:block;overflow-x:auto;max-width:100%}#pane-rules p,#pane-rules li,#pane-rules td:not(:first-child){overflow-wrap:anywhere}@media (min-width:900px){#pane-rules table{display:table;width:100%;table-layout:auto}main:has(#pane-rules:not([hidden])){max-width:1480px}#pane-rules th,#pane-rules td{min-width:96px}#pane-rules td:first-child,#pane-rules th:first-child{min-width:150px}#pane-rules td:not(:first-child){overflow-wrap:normal}}
   section.v{text-align:center}
   .num{display:block;font-size:12px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;color:#8f5a3f}
   h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:500;font-size:clamp(28px,3.4vw,36px);margin:0 0 2px;line-height:1.15}
