@@ -425,7 +425,7 @@
     if (S.cat === undefined) S.cat = S.p ? P[S.p].group : null;
     const T = TYPES.find(t => t[0] === S.cat), many = S.cat && Object.values(P).filter(x => x.group === S.cat && !x.off).length > 1;
     const G0 = YE && L.cfg && YE.groupRates ? YE.groupRates(L.cfg) : { on: true, from: 6, pct: 10 };
-    const gNote = !G0.on ? '' : S.cat === 'Spa' ? `<p class="group-nudge"><b>Booking for ${G0.from}?</b> You get ${G0.pct}% off, and the spa to yourselves on days it’s free.</p>` : S.cat === 'Stay' ? `<p class="group-nudge"><b>Coming as a group?</b> ${G0.from} or more guests get ${G0.pct}% off, and the spa to themselves on days it’s free.</p>` : '';
+    const gNote = !G0.on ? '' : S.cat === 'Spa' ? `<p class="group-nudge"><b>Booking for ${G0.from}${spaMaxG() > G0.from ? ' to ' + spaMaxG() : ''}?</b> You get ${G0.pct}% off, and the spa to yourselves on days it’s free.</p>` : S.cat === 'Stay' ? `<p class="group-nudge"><b>Coming as a group?</b> ${G0.from} or more guests get ${G0.pct}% off, and the spa to themselves on days it’s free.</p>` : '';
     return `<h2>What would you like to <em>book</em>?</h2>${pend}<div class="bk-types">${TYPES.map(([g, t, d, f, img]) => `<button class="bk-type ${S.cat === g ? 'sel' : ''}" data-cat="${g}"><span class="bt-img" style="background-image:url('${img}')"></span><b>${t}</b><span>${d}</span><em>${f}</em><span class="opt-cta">${S.cat === g ? 'Selected' : 'Choose'} <span class="arrow">→</span></span></button>`).join('')}</div>${S.cat === 'Spa' ? spaGrid() : T && many ? `<div class="bk-group bk-opts-h" id="bkOpts">${T[1]}: choose one</div><div class="bk-opts">${grp(S.cat)}</div>` : ''}${gNote}`;
   }
 
@@ -540,6 +540,8 @@
   function houseEnd(d){ const n = Math.round((d - S.date) / 864e5); if (n < 1 || n > maxN(S.p)) return false;
     if (!(YE && L.cfg)) return S.p === 'house' ? n >= 2 : true; return YE.dateCheck(L.cfg, L.ix, { product: S.p, date: iso(S.date), nights: n, guests: S.guests, exclusive: exclOn() }).ok; }
   const gMin = () => P[S.p].min;
+  // biggest spa-day group (spa.groupMax, Settings → Capacity), for the step 1 note
+  function spaMaxG(){ return L.cfg && YE && YE.maxGuests ? Math.max(YE.maxGuests(L.cfg, 'day') || 0, YE.maxGuests(L.cfg, 'access') || 0) : 12; }
   function guestView(){
     const p = P[S.p], minG = gMin();
     if (S.guests < minG) S.guests = minG;
