@@ -423,7 +423,7 @@
       <span class="sg-sun-tag">Sundays only</span>
       <span class="sg-sun-main"><b>Sunday group spa day</b><small>${x[1]} · the spa, lunch and a 20-minute massage or facial each</small></span>
       <span class="sg-sun-who"><b>Groups of ${mn} to ${mx}</b><small>the spa is all yours</small></span>
-      <span class="sg-sun-price"><b>${gbp(x[4] != null ? x[4] : P[k].price)}</b><small>per person</small><span class="sg-sun-go">${on ? '✓ Chosen' : 'Choose →'}</span></span></button>
+      <span class="sg-sun-price"><b>${gbp(x[4] != null ? x[4] : P[k].price)}</b><small>per person</small></span></button>
       <p class="sg-sun-note">Sunday afternoons are kept for groups. Fewer than ${mn} of you? Choose a half or full day above, Monday to Saturday.</p>`;
   }
   function chooseView(){
