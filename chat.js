@@ -46,7 +46,7 @@ window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cotta
   function say(role, html, extra){
     const m = document.createElement('div'); m.className = 'ycc-msg ' + role; m.innerHTML = html;
     if (extra) m.appendChild(extra);
-    logEl.appendChild(m); logEl.scrollTop = logEl.scrollHeight;
+    logEl.appendChild(m); logEl.scrollTop = logEl.scrollHeight; return m;
   }
   function actions(e){
     const box = document.createElement('div'); box.className = 'ycc-acts';
@@ -75,12 +75,17 @@ window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cotta
     }
     if (!e){ await new Promise(r => setTimeout(r, 450)); e = local(q); }
     typing.remove();
-    say('assistant', esc(e.a).replace(/\n/g, '<br>'), actions(e)); log.push({ role: 'assistant', content: e.a });
+    const ans = say('assistant', esc(e.a).replace(/\n/g, '<br>'), actions(e));
+    logEl.scrollTop += ans.getBoundingClientRect().top - logEl.getBoundingClientRect().top - 60;   // long answers are read from the start (2026-12-03)
+    log.push({ role: 'assistant', content: e.a });
     acts[log.length - 1] = { book: e.book || null, human: !!e.human, link: e.link || null }; keep();
     mail.href = mailHref();
   }
 
-  function open(){
+  // phones: the open chat is exactly the size of what's visible above the keyboard (2026-12-03)
+  const fit = () => { const v = window.visualViewport; if (!v) return; if (innerWidth > 980 || !root.classList.contains('on')) { root.style.removeProperty('--ycc-h'); root.style.transform = ''; return; } root.style.setProperty('--ycc-h', v.height + 'px'); root.style.transform = `translateY(${v.offsetTop}px)`; };
+  if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
+  function open(){ requestAnimationFrame(fit);
     panel.hidden = false; root.classList.add('on'); if (!matchMedia('(pointer: coarse)').matches) input.focus();   // phones and tablets: no keyboard on open, so the suggested questions at the top stay in view (user 2026-12-01)
     if (!logEl.children.length && log.length){ restore(); return; }
     if (!logEl.children.length){ const w = document.createElement('div'); w.className = 'ycc-welcome'; w.innerHTML = '<b>Hi, how can we help?</b><span>Ask about times, prices, stays, treatments or booking. Our AI assistant answers, so please don’t share health or payment details.</span>'; logEl.appendChild(w); logEl.appendChild(sugg); showSugg(); }
@@ -92,7 +97,7 @@ window.YC_CHAT = Object.assign({ endpoint: 'https://york-cottage-chat.york-cotta
     mail.href = mailHref(); requestAnimationFrame(() => { logEl.scrollTop = logEl.scrollHeight; });
   }
   try { const o = JSON.parse(sessionStorage.getItem(CKEY) || 'null'); if (o && Array.isArray(o.log)) { o.log.forEach(m => { if (m && /^(user|assistant)$/.test(m.role) && typeof m.content === 'string') log.push({ role: m.role, content: m.content }); }); (o.acts || []).forEach((a, i) => { if (a) acts[i] = a; }); } } catch (e) {}
-  function close(){ panel.hidden = true; root.classList.remove('on'); fab.focus(); }
+  function close(){ panel.hidden = true; root.classList.remove('on'); fit(); fab.focus(); }
   fab.onclick = () => panel.hidden ? open() : close();
   root.querySelector('.ycc-x').onclick = close;
   form.onsubmit = ev => { ev.preventDefault(); const q = input.value; input.value = ''; ask(q); };

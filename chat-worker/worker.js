@@ -73,7 +73,7 @@ export default {
       // Server-side fallback: if Claude Opus 5.5 declines, the API retries on a suitable model.
       const response = await client.beta.messages.create({
         model: "claude-opus-5-5",
-        max_tokens: 700,
+        max_tokens: 1500,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
         output_config: { effort: "low" },
@@ -84,6 +84,8 @@ export default {
         return Response.json({ reply: "I can't help with that one, but the team can. Please email info@yorkcottagespa.com.", needsHuman: true }, { headers: cors });
       }
       let text = response.content.filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+      // never send half a sentence (2026-12-03): if the answer hit the length limit, end it at its last full sentence
+      if (response.stop_reason === "max_tokens") { const e = Math.max(text.lastIndexOf(". "), text.lastIndexOf("? "), text.lastIndexOf("! ")); if (e > 0) text = text.slice(0, e + 1); }
       const book = (text.match(/\[book:(day|access|break|treat|house)\]/) || [])[1] || null;
       const needsHuman = /\[human\]/.test(text);
       text = text.replace(/\[(book:\w+|human)\]/g, "").replace(/[*_]{2}/g, "").trim();

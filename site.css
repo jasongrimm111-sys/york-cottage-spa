@@ -1970,3 +1970,7 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 .sg-sun.sel .sg-sun-go{color:var(--ink)}
 .sg-sun-note{font-size:12.5px;color:var(--muted);margin:8px 2px 0}
 @media (max-width:700px){.sg-sun{grid-template-columns:1fr auto;gap:8px 12px;padding:14px}.sg-sun-tag{grid-column:1 / -1;justify-self:start}.sg-sun-who{grid-column:1;grid-row:3}.sg-sun-price{grid-column:2;grid-row:2 / span 2;border-left:0;padding-left:0;min-width:0}}
+
+/* chat (2026-12-03): long answers never squashed; 16px typing on phones so iPhones don't zoom in; fits above the keyboard */
+.ycc-msg{flex:none;overflow-wrap:anywhere}
+@media (max-width:980px){.ycc-form input{font-size:16px}.yc-chat.on .ycc-panel{height:var(--ycc-h,100dvh)}}
