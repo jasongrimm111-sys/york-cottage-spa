@@ -104,7 +104,7 @@
       if (q.min) p.min = q.min; if (q.max) p.max = q.max; p.shareMax = 0; if (q.kind === 'session' && YE.maxGuests) { p.shareMax = YE.shareMax(c, k); p.max = YE.maxGuests(c, k); } if (q.blurb) p.blurb = q.blurb; if (q.minN) p.minN = q.minN; if (q.maxN) p.maxN = q.maxN;
       if (q.nights) p.nights = q.nights;
       p.from = q.kind === 'house' ? `from £${q.night.toLocaleString('en-GB')} per night` : q.priceN ? `from £${q.priceN[1] ?? Object.values(q.priceN)[0]} per person` : q.kind === 'treat' ? p.from : `${q.kind === 'private' ? 'from ' : ''}£${q.price} per person`;
-      if (q.kind === 'session' || q.kind === 'private') p.sessions = c.sessions.filter(x => x.product === k && x.active !== false).map(x => [x.name, `${x.start} – ${x.end}`, x.id, x.length || 'half', x.price != null ? x.price : q.price]);
+      if (q.kind === 'session' || q.kind === 'private') p.sessions = c.sessions.filter(x => x.product === k && x.active !== false).map(x => [x.name, `${x.start} – ${x.end}`, x.id, x.length || 'half', x.price != null ? x.price : q.price, x.min || 0, x.max || 0, x.days || null]);
       p.exOpt = !!q.exclusiveOption; p.exFrom = q.exclusiveFrom || 0; p.exCharge = q.exclusiveCharge || 0; p.single = q.singleSupp || 0;
       if (q.kind === 'session' && p.sessions.some(x => x[3] === 'full')) p.from = `from £${Math.min(...p.sessions.map(x => x[4]))} per person`;
       p.off = q.active === false || q.online === false;
@@ -127,7 +127,7 @@
     const c = L.cfg, p = c.products[S.p], d = S.date ? iso(S.date) : null;
     const inc = v => { const ids = YE.includedFor(c, S.p).map(t => t.id); if (!ids.length) return null; if (ids.includes(v)) return v; const byName = YE.includedFor(c, S.p).find(t => t.name === v); if (byName) return byName.id; const want = /facial/i.test(v || '') ? 'facial' : 'massage'; return ids.find(id => id.includes(want)) || ids[0]; };
     const food = v => { if (!v) return null; const f = c.foods.find(x => x.name === v) || c.foods.find(x => (/tea/i.test(v) && x.id === 'tea') || (/grazing/i.test(v) && x.id === 'grazing')); return f ? f.id : null; };
-    return { id: 'web', product: S.p, date: d, nights: P[S.p].rule ? S.nights : 0, sessionId: sesId(S.p, S.session, S.date), guests: S.guests, exclusive: exclOn(), blueLight: !!S.blue, treatStart: null, times: S.times || {}, pairs: S.pairs || {},
+    return { id: 'web', product: S.p, date: d, nights: P[S.p].rule ? S.nights : 0, sessionId: sesId(S.p, S.session, S.date) || (S.len === 'sunday' && sunSes(S.p) ? sunSes(S.p)[2] : null), guests: S.guests, exclusive: exclOn(), blueLight: !!S.blue, treatStart: null, times: S.times || {}, pairs: S.pairs || {},
       guestList: Array.from({ length: S.guests }, (_, i) => ({ name: ((S.names || [])[i] || '').trim(), room: (S.roomOf || [])[i] || null, included: incMode(S.p) === 'treat' ? inc((S.picks[i] || {}).treat) : null, food: P[S.p].food ? food((S.picks[i] || {}).food) : null, extras: (S.adds[i] || []).slice() })) };
   }
   // exclusive use (user 2026-11-28): ticked for 5 or fewer, automatic from 6 guests
@@ -141,6 +141,9 @@
     const r = YE.exclusiveExtra(L.cfg, { ...engineBooking(), sessionId: x ? x[2] || sesId(S.p, x[0], S.date) : null }); return r ? r.amount : 0; };
   const exclAuto = () => !!(S.p && P[S.p] && P[S.p].exFrom && S.guests >= P[S.p].exFrom);
   // half day or full day (sessions carry their length)
+  // the Sunday group session (user 2026-12-03): its own length, shown as its own row under the spa day grid
+  const sunSes = k => ((P[k] || {}).sessions || []).find(x => x[3] === 'sunday');
+  const lenName = l => l === 'full' ? 'Full day' : l === 'sunday' ? 'Sunday group' : 'Half day';
   const lens = () => { const ss = (P[S.p] || {}).sessions || []; return [...new Set(ss.map(x => x[3] || 'half'))]; };
   const hrs = t => { const [a, b] = String(t).split('–').map(x => x.trim().split(':').map(Number)); if (!b) return ''; const h = (b[0] * 60 + b[1] - a[0] * 60 - a[1]) / 60; return (h % 1 ? Math.floor(h) + '½' : h) + ' hours'; };
   // the engine sets every treatment time (spa days, stays, whole house); guests only choose a start time for treatments-only
@@ -224,7 +227,7 @@
     if (!sesMemo.has(key)) sesMemo.set(key, YE.sessions(L.cfg, L.ix, S.p, iso(d), S.guests, { exclusive: exclOn() }));
     return sesMemo.get(key); };
   // which lengths are free on a day: { half, full }
-  const lensOn = d => { const l = sesOn(d) || []; return { half: l.some(x => x.length !== 'full' && x.ok), full: l.some(x => x.length === 'full' && x.ok) }; };
+  const lensOn = d => { const l = sesOn(d) || []; return { half: l.some(x => (x.length || 'half') === 'half' && x.ok), full: l.some(x => x.length === 'full' && x.ok), sunday: l.some(x => x.length === 'sunday' && x.ok) }; };
   function dateOK(k, d){
     if (d < first || d > last) return false;
     if (YE && L.cfg) {
@@ -389,7 +392,7 @@
   function selBar(){
     if (!S.cat) return '';
     const p = S.p && P[S.p] && P[S.p].group === S.cat ? P[S.p] : null;
-    return p ? `<div class="sel-bar"><span>You’re booking</span><button data-goto="0" title="Change what you’re booking">${p.name}${S.len && lens().length > 1 ? ' · ' + (S.len === 'full' ? 'Full day' : 'Half day') : ''} <i>✎</i></button></div>` : '';
+    return p ? `<div class="sel-bar"><span>You’re booking</span><button data-goto="0" title="Change what you’re booking">${p.name}${S.len && lens().length > 1 ? ' · ' + lenName(S.len) : ''} <i>✎</i></button></div>` : '';
   }
   const typeView = () => chooseView(), optionView = () => chooseView();
   // half day and full day, each with its length and price per person (step 1 cards)
@@ -410,7 +413,18 @@
       <div class="spa-grid" role="group" aria-label="Choose your spa day">
         <span class="sg-h"></span><span class="sg-h">Half day<small>4 hours</small></span><span class="sg-h">Full day<small>7½ hours</small></span>
         ${rows.map(k => `<div class="sg-name"><b>${esc(P[k].name)}</b><small>${what[k] || esc(P[k].blurb || '')}</small></div>${cell(k, 'half')}${cell(k, 'full')}`).join('')}
-      </div>`;
+      </div>${sunRow()}`;
+  }
+  // Sunday afternoons are for groups only: one 12:00-17:00 session with the spa, lunch and a treatment each
+  function sunRow(){
+    const k = ['day', 'access'].find(x => P[x] && !P[x].off && sunSes(x)); if (!k) return '';
+    const x = sunSes(k), on = S.p === k && S.len === 'sunday', mn = x[5] || 6, mx = x[6] || 12;
+    return `<button class="sg-sun ${on ? 'sel' : ''}" data-pick="${k}|sunday" aria-pressed="${on}">
+      <span class="sg-sun-tag">Sundays only</span>
+      <span class="sg-sun-main"><b>Sunday group spa day</b><small>${x[1]} · the spa, lunch and a 20-minute massage or facial each</small></span>
+      <span class="sg-sun-who"><b>Groups of ${mn} to ${mx}</b><small>the spa is all yours</small></span>
+      <span class="sg-sun-price"><b>${gbp(x[4] != null ? x[4] : P[k].price)}</b><small>per person</small></span></button>
+      <p class="sg-sun-note">Sunday afternoons are kept for groups. Fewer than ${mn} of you? Choose a half or full day above, Monday to Saturday.</p>`;
   }
   function chooseView(){
     const cost = p => p.price || (p.priceN && (p.priceN[1] ?? Object.values(p.priceN)[0])) || p.night || 0;
@@ -425,7 +439,7 @@
     if (S.cat === undefined) S.cat = S.p ? P[S.p].group : null;
     const T = TYPES.find(t => t[0] === S.cat), many = S.cat && Object.values(P).filter(x => x.group === S.cat && !x.off).length > 1;
     const G0 = YE && L.cfg && YE.groupRates ? YE.groupRates(L.cfg) : { on: true, from: 6, pct: 10 };
-    const gNote = !G0.on ? '' : S.cat === 'Spa' ? `<p class="group-nudge"><b>Booking for ${G0.from}${spaMaxG() > G0.from ? ' to ' + spaMaxG() : ''}?</b> You get ${G0.pct}% off, and the spa to yourselves on days it’s free.${spaMaxG() > 10 ? ` For ${(P.day || {}).name || 'Spa, Lunch & Treatment'}, big groups should choose the <b>full day</b>: a morning or afternoon isn’t long enough for everyone’s treatment with 11 or more, and has far fewer dates from 7.` : ''}</p>` : S.cat === 'Stay' ? `<p class="group-nudge"><b>Coming as a group?</b> ${G0.from} or more guests get ${G0.pct}% off, and the spa to themselves on days it’s free.</p>` : '';
+    const gNote = !G0.on ? '' : S.cat === 'Spa' ? `<p class="group-nudge"><b>Booking for ${G0.from}${spaMaxG() > G0.from ? ' to ' + spaMaxG() : ''}?</b> You get ${G0.pct}% off${sunSes('day') || sunSes('access') ? ' Monday to Saturday (the Sunday group price already includes it)' : ''}, and the spa to yourselves on days it’s free.${spaMaxG() > 10 ? ` For ${(P.day || {}).name || 'Spa, Lunch & Treatment'}, big groups should choose the <b>full day</b>: a morning or afternoon isn’t long enough for everyone’s treatment with 11 or more, and has far fewer dates from 7.` : ''}</p>` : S.cat === 'Stay' ? `<p class="group-nudge"><b>Coming as a group?</b> ${G0.from} or more guests get ${G0.pct}% off, and the spa to themselves on days it’s free.</p>` : '';
     return `<h2>What would you like to <em>book</em>?</h2>${pend}<div class="bk-types">${TYPES.map(([g, t, d, f, img]) => `<button class="bk-type ${S.cat === g ? 'sel' : ''}" data-cat="${g}"><span class="bt-img" style="background-image:url('${img}')"></span><b>${t}</b><span>${d}</span><em>${f}</em><span class="opt-cta">${S.cat === g ? 'Selected' : 'Choose'} <span class="arrow">→</span></span></button>`).join('')}</div>${S.cat === 'Spa' ? spaGrid() : T && many ? `<div class="bk-group bk-opts-h" id="bkOpts">${T[1]}: choose one</div><div class="bk-opts">${grp(S.cat)}</div>` : ''}${gNote}`;
   }
 
@@ -539,7 +553,8 @@
   // whole house: can the stay end on this day? (must include the set nights, and all of it free)
   function houseEnd(d){ const n = Math.round((d - S.date) / 864e5); if (n < 1 || n > maxN(S.p)) return false;
     if (!(YE && L.cfg)) return S.p === 'house' ? n >= 2 : true; return YE.dateCheck(L.cfg, L.ix, { product: S.p, date: iso(S.date), nights: n, guests: S.guests, exclusive: exclOn() }).ok; }
-  const gMin = () => P[S.p].min;
+  const gMin = () => { const x = S.len === 'sunday' && sunSes(S.p); return x ? Math.max(P[S.p].min || 1, x[5] || 1) : P[S.p].min; };
+  const gMax = () => { const x = S.len === 'sunday' && sunSes(S.p); return x && x[6] ? x[6] : P[S.p].max; };
   // biggest spa-day group (spa.groupMax, Settings → Capacity), for the step 1 note
   function spaMaxG(){ return L.cfg && YE && YE.maxGuests ? Math.max(YE.maxGuests(L.cfg, 'day') || 0, YE.maxGuests(L.cfg, 'access') || 0) : 12; }
   function guestView(){
@@ -547,12 +562,13 @@
     if (S.guests < minG) S.guests = minG;
     while (S.picks.length < S.guests) S.picks.push({ treat:'Aromatherapy massage', food:(p.foods || ['Afternoon tea'])[0] });
     S.picks.length = S.guests; syncAdds();
-    const quick = [...new Set([minG, 2, 4, 6, 8, 10, 12, 16].filter(n => n >= minG && n <= p.max))].slice(0, 6);
+    const quick = [...new Set([minG, 2, 4, 6, 8, 10, 12, 16].filter(n => n >= minG && n <= gMax()))].slice(0, 6);
     const note = S.p === 'break' ? (exclAuto() || exclOn() ? (() => { const G = YE && L.cfg && YE.groupRates ? YE.groupRates(L.cfg) : { on: true, from: 6, pct: 10 }; return 'Every bedroom is yours, sleep as you like · the price is per guest, with no extra for a room to yourself' + (exclAuto() && G.on ? ' · ' + G.pct + '% off for ' + G.from + ' or more' : ''); })() : `${Math.ceil(S.guests / 2)} bedroom${S.guests > 2 ? 's' : ''} · prices are based on 2 sharing${S.guests % 2 && p.single ? ` · one guest has a room to themselves (+${gbp(p.single)} a night)` : ''}`)
       : /^break/.test(S.p) ? `${Math.ceil(S.guests / 2)} king ensuite room${S.guests > 2 ? 's' : ''} · prices are based on 2 sharing`
       : S.p === 'group' ? 'Groups of 7 to 16 guests.</p><p class="gc-alt">6 or fewer? <button type="button" class="linkbtn-site" data-alt="break">Choose a Spa Break instead</button>'
       : S.p === 'house' ? 'Up to 16 guests · the price is for the whole house'
       : S.p === 'private' ? 'Minimum 4 guests, 6 on Sundays'
+      : S.len === 'sunday' ? `Sunday groups are ${minG} to ${gMax()} guests, with the spa all to yourselves`
       : p.shareMax && p.max > p.shareMax && P[S.p].sessions ? `Up to ${p.max} guests when you have the spa to yourselves, or ${p.shareMax} sharing it with other guests`
       : `Up to ${p.max} guests per booking`;
     const exBox = exclBox() + (P[S.p].treat && S.len === 'half' && S.guests >= 11 && (P[S.p].sessions || []).some(x => x[3] === 'full') ? `<p class="group-nudge"><b>${S.guests} guests on a half day?</b> A morning or afternoon isn’t long enough for everyone’s included treatment. <button type="button" class="linkbtn-site" data-tofull>Switch to the full day</button></p>` : '');
@@ -560,7 +576,7 @@
       <div class="gcount">
         <div class="gc-main"><button class="gc-btn" data-g="-1" ${S.guests <= minG ? 'disabled' : ''} aria-label="Fewer guests">−</button>
           <div class="gc-num"><b>${S.guests}</b><span>guest${S.guests > 1 ? 's' : ''}</span></div>
-          <button class="gc-btn" data-g="1" ${S.guests >= p.max ? 'disabled' : ''} aria-label="More guests">+</button></div>
+          <button class="gc-btn" data-g="1" ${S.guests >= gMax() ? 'disabled' : ''} aria-label="More guests">+</button></div>
         <div class="gc-side"><p>${note}</p></div>
       </div>${exBox}
       <div class="bk-group">Who’s coming?</div><p class="cal-note" style="margin:-4px 0 10px">The full name of each guest, so we can welcome everyone and your therapists know who they’re treating.</p>
@@ -574,6 +590,7 @@
   // "just for us": spa days and spa breaks of 5 or fewer can have the spa to themselves, priced per empty place; 6+ have it anyway
   function exclBox(){
     const p = P[S.p]; if (!p.exFrom) return '';
+    if (S.len === 'sunday') return '';   // the Sunday group: always the whole spa, priced for groups already
     const G = YE && L.cfg && YE.groupRates ? YE.groupRates(L.cfg) : { on: true, from: 6, pct: 10 }, gOn = G.on && (!L.cfg || (L.cfg.products[S.p] || {}).groupDiscount);
     const who = p.max <= p.exFrom ? `${p.exFrom} guests` : `${p.exFrom} or more guests`;
     if (exclAuto()) return `<p class="group-nudge group-yes"><b>${who}:</b> ${gOn ? `${G.pct}% off, and ` : ''}the spa to yourselves. Only days when the spa is free are shown next.</p>`;
@@ -891,7 +908,7 @@
     const paidLine = S.paid && S.paid.voucher ? `${gbp(S.paid.voucher.amount)} from gift voucher ${esc(S.paid.voucher.code)}${S.paid.voucher.left > 0 ? ` (${gbp(S.paid.voucher.left)} left on it)` : ''}` : '';
     const paid = S.paid && S.paid.amount ? (window.YCPay ? YCPay.paidLine(S.paid.method, S.paid.amount) : `${gbp(S.paid.amount)} by card`) : '';
     // your booking
-    const book = [{ l: 'Booking', v: p.name + (S.len && lens().length > 1 ? ' · ' + (S.len === 'full' ? 'Full day' : 'Half day') : '') },
+    const book = [{ l: 'Booking', v: p.name + (S.len && lens().length > 1 ? ' · ' + lenName(S.len) : '') },
       { l: endDate() ? 'Dates' : 'Date', v: endDate() ? `${nice(S.date)} → ${nice(endDate(), { year: 'numeric' })} · ${S.nights} night${S.nights > 1 ? 's' : ''}` : nice(S.date, { year: 'numeric' }) },
       S.session && !p.only && { l: 'Session', v: sesLabel() },
       S.session && !p.only && YE && L.cfg && (() => { const x = YE.session(L.cfg, sesId(S.p, S.session, S.date)); return x && x.arrive ? { l: 'Please arrive', v: x.arrive } : null; })(),
@@ -998,6 +1015,7 @@
     const tot = p.kind === 'ask'
       ? `<div class="big"><span>${g ? 'Estimate' : 'From'}</span><b>${g ? gbp(est) : gbp(p.est)}</b></div><p>${g ? 'We’ll confirm the exact price.' : 'per person'} Nothing to pay now.</p>`
       : ready ? `<div class="big"><span>Total</span><b>${gbp(pr.total)}</b></div>${pr.voucher ? `<p>Gift voucher −${gbp(pr.voucher)}${pr.voucherLeft > 0 ? ` (${gbp(pr.voucherLeft)} left on it)` : ''}. ${pr.now ? `${gbp(pr.now)} to pay today` : 'Nothing to pay today'}${pr.bal ? `, ${gbp(pr.bal)} by ${nice(pr.balDue)}` : ''}.</p>` : pr.bal ? `<p>${gbp(pr.now)} deposit today, ${gbp(pr.bal)} by ${nice(pr.balDue)}.</p>` : '<p>Paid in full today. VAT included.</p>'}`
+      : S.len === 'sunday' && sunSes(S.p) ? `<div class="big"><span>Price</span><b>${gbp(sunSes(S.p)[4])}</b></div><p>per person, for the Sunday group. Your total appears once you choose ${S.gOK && !S.date ? 'your day' : 'your guests'}.</p>`
       : `<div class="big"><span>From</span><b>${p.from.replace(/^from /, '').split(' ')[0]}</b></div><p>${p.from.replace(/^from /, '').split(' ').slice(1).join(' ')}. Your total appears once you choose ${isRange(S.p) ? 'your dates' : S.gOK && !S.date ? 'your day' : 'your guests'}.</p>`;
     side.innerHTML = `<div class="side-top"><div class="eyebrow">Your booking</div><button class="side-x" aria-label="Close booking" title="Close (your choices are saved)">&times;</button></div><h3>${p.name}</h3><ul class="sum">${rows.map(([a, b]) => `<li><span>${capFirst(a)}</span><b>${capFirst(b)}</b></li>`).join('')}</ul>
       <div class="sum-tot">${tot}<button class="sum-toggle" aria-expanded="${side.classList.contains('full')}">${side.classList.contains('full') ? 'Hide details' : 'Show details'}</button></div>
@@ -1016,7 +1034,8 @@
     body.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { const [k, len] = b.dataset.pick.split('|');
       if (k !== S.p) { const pend = S.pending, cat = S.cat; reset(k); S.pending = pend; S.cat = cat; syncAdds(); }
       if (S.len !== len) { S.session = null; resetAfter(); if (S.date && !dateOK(S.p, S.date)) { S.date = null; S.month = null; } }
-      S.len = len; const one = (P[k].sessions || []).filter(x => (x[3] || 'half') === len); if (one.length === 1) S.session = one[0][0]; draw(); });
+      S.len = len; const one = (P[k].sessions || []).filter(x => (x[3] || 'half') === len); if (one.length === 1) S.session = one[0][0];
+      if (len === 'sunday') S.guests = Math.min(gMax(), Math.max(gMin(), S.guests)); else S.guests = Math.min(P[k].max, S.guests); draw(); });
     body.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { S.month = new Date(S.month.getFullYear(), S.month.getMonth() + +b.dataset.m, 1); draw(); });
     body.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { const [y, m, d] = b.dataset.d.split('-').map(Number); const D = new Date(y, m - 1, d);
       if (S.p === 'break'){
@@ -1031,7 +1050,7 @@
       draw(); });
     body.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { if (S.session !== b.dataset.s) resetAfter(); S.session = b.dataset.s; draw(); });
     body.querySelectorAll('[data-n]').forEach(b => b.onclick = () => { if (S.nights !== +b.dataset.n) resetAfter(); S.nights = +b.dataset.n; if (S.date && !dateOK(S.p, S.date)) S.date = null; draw(); });
-    body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const p = P[S.p]; S.guests = Math.min(p.max, Math.max(gMin(), S.guests + +b.dataset.g)); S.gOK = true; if (S.guests >= (p.exFrom || 99)) S.excl = false; if (S.date && !dateOK(S.p, S.date)){ S.date = null; S.end = null; } draw(); });
+    body.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const p = P[S.p]; S.guests = Math.min(gMax(), Math.max(gMin(), S.guests + +b.dataset.g)); S.gOK = true; if (S.guests >= (p.exFrom || 99)) S.excl = false; if (S.date && !dateOK(S.p, S.date)){ S.date = null; S.end = null; } draw(); });
     const bf = $('#bkBf', body); if (bf) bf.onchange = () => { S.bfast = bf.checked; draw(); };
     const nx = $('[data-noexcl]', body); if (nx) nx.onclick = () => { S.excl = false; S.session = null; resetAfter(); draw(); };
     const ex = $('#bkExcl', body); if (ex) ex.onchange = () => { S.excl = ex.checked; draw(); };

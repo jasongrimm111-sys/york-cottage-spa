@@ -1954,3 +1954,16 @@ body[data-page="gifts"] .mbar{display:none}   /* the voucher buy bar takes its p
 .film-sound .w{display:none}.film-sound.on .w{display:block;opacity:1}.film-sound.on .x{display:none}
 .film-sound svg{width:19px;height:19px}
 @media (max-width:600px){.film-sound{width:38px;height:38px;padding:0}}
+
+/* Sunday group spa day (2026-12-03): its own row under the spa day grid */
+.sg-sun{display:grid;grid-template-columns:auto minmax(0,1.6fr) minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;margin-top:12px;text-align:left;border:1px dashed var(--forest);background:#fbfaf6;border-radius:14px;padding:14px 18px;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,box-shadow .15s,background .15s}
+.sg-sun:hover{background:#f3f6f1}
+.sg-sun.sel{border-style:solid;box-shadow:0 0 0 2px var(--forest) inset;background:#f3f6f1}
+.sg-sun-tag{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff;background:var(--forest);border-radius:999px;padding:5px 10px;white-space:nowrap}
+.sg-sun-main,.sg-sun-who,.sg-sun-price{display:flex;flex-direction:column;gap:2px}
+.sg-sun-main b{font-family:var(--serif);font-size:19px;font-weight:500;color:var(--ink)}
+.sg-sun small{font-size:12px;color:var(--muted);line-height:1.4}
+.sg-sun-who b{font-size:14.5px;color:var(--ink)}
+.sg-sun-price{align-items:center}.sg-sun-price b{font-size:22px;color:var(--forest);font-weight:700}
+.sg-sun-note{font-size:12.5px;color:var(--muted);margin:8px 2px 0}
+@media (max-width:700px){.sg-sun{grid-template-columns:1fr auto;gap:8px 12px;padding:14px}.sg-sun-tag{grid-column:1 / -1;justify-self:start}.sg-sun-who{grid-column:1;grid-row:3}.sg-sun-price{grid-column:2;grid-row:2 / span 2}}
